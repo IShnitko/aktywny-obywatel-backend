@@ -14,39 +14,39 @@ import java.util.List;
 @Slf4j
 public class AnalyticsService {
 
-    private final AnalyticsStatRepository repository;
-
-    @ApplicationModuleListener
-    public void onComplaintCreated(ComplaintCreatedEvent event) {
-        log.info("Analytics: complaint created, category={}", event.category());
-
-        AnalyticsStat stat = repository
-                .findByCategory(event.category())
-                .orElseGet(() -> AnalyticsStat.init(event.category()));
-
-        stat.incrementComplaints();
-        repository.save(stat);
-    }
-
-    @ApplicationModuleListener
-    public void onComplaintRouted(ComplaintRoutedEvent event) {
-        log.info("Analytics: complaint routed, complaintId={}", event.complaintId());
-
-        repository.findAll().stream()
-                .filter(s -> s.getTotalComplaints() > 0)
-                .findFirst()
-                .ifPresent(stat -> {
-                    stat.incrementRouted();
-                    repository.save(stat);
-                });
-    }
-
-    public List<AnalyticsStatDto> getStats() {
-        return repository.findAll().stream()
-                .map(s -> new AnalyticsStatDto(
-                        s.getCategory(),
-                        s.getTotalComplaints(),
-                        s.getTotalRouted()))
-                .toList();
-    }
+//    private final AnalyticsStatRepository repository;
+//
+//    @ApplicationModuleListener
+//    public void onComplaintCreated(ComplaintCreatedEvent event) {
+//        log.info("Analytics: complaint created, category={}", event.category());
+//
+//        AnalyticsStat stat = repository
+//                .findByCategory(event.category())
+//                .orElseGet(() -> AnalyticsStat.init(event.category()));
+//
+//        stat.incrementComplaints();
+//        repository.save(stat);
+//    }
+//
+//    @ApplicationModuleListener
+//    public void onComplaintRouted(ComplaintRoutedEvent event) {
+//        log.info("Analytics: complaint routed, complaintId={}", event.complaintId());
+//
+//        repository.findAll().stream()
+//                .filter(s -> s.getTotalComplaints() > 0)
+//                .findFirst()
+//                .ifPresent(stat -> {
+//                    stat.incrementRouted();
+//                    repository.save(stat);
+//                });
+//    }
+//
+//    public List<AnalyticsStatDto> getStats() {
+//        return repository.findAll().stream()
+//                .map(s -> new AnalyticsStatDto(
+//                        s.getCategory(),
+//                        s.getTotalComplaints(),
+//                        s.getTotalRouted()))
+//                .toList();
+//    }
 }

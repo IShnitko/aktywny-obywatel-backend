@@ -18,11 +18,11 @@ public class AnalyticsController {
 
     private final AnalyticsService analyticsService;
 
-    @GetMapping("/stats")
-    public ResponseEntity<ApiResponse<List<AnalyticsStatDto>>> getStats() {
-        return ResponseEntity.ok(
-                ApiResponse.ok(analyticsService.getStats())
-        );
-    }
+//    @GetMapping("/stats")
+//    public ResponseEntity<ApiResponse<List<AnalyticsStatDto>>> getStats() {
+//        return ResponseEntity.ok(
+//                ApiResponse.ok(analyticsService.getStats())
+//        );
+//    }
 }
 
