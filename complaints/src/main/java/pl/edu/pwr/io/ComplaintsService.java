@@ -17,19 +17,16 @@ import java.util.List;
 public class ComplaintsService {
 
     private final ComplaintRepository repository;
-    private final ApplicationEventPublisher events;  // Spring стандартный
+    private final ApplicationEventPublisher events;
 
     public ComplaintResponseDto create(ComplaintRequestDto request) {
 
-        // 1. сохраняем в БД через JPA — всё стандартно
         Complaint complaint = new Complaint();
         complaint.setTitle(request.title());
         complaint.setAddress(request.address());
         complaint.setCategory(request.category());
         Complaint saved = repository.save(complaint);
 
-        // 2. публикуем событие — Modulith запишет в event_publication
-        //    АТОМАРНО с этой транзакцией
         ComplaintCreatedEvent event = new ComplaintCreatedEvent(
                 saved.getId(),
                 saved.getCategory(),
@@ -43,7 +40,6 @@ public class ComplaintsService {
         return complaintResponseDto;
     }
 
-    // публичный метод для web контроллера
     @Transactional(readOnly = true)
     public ComplaintResponseDto getById(Long id) {
         Complaint c = repository.findById(id)

@@ -10,7 +10,6 @@ import pl.edu.pwr.io.events.ComplaintRoutedEvent;
 
 import java.time.LocalDateTime;
 
-// routing/src/.../routing/RoutingService.java
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -19,20 +18,14 @@ public class RoutingService {
     private final RouteDecisionRepository repository;
     private final ApplicationEventPublisher events;
 
-    // ← вот он, @ApplicationModuleListener
-    // срабатывает после коммита транзакции complaints
-    // выполняется асинхронно в отдельном потоке
-    // если упало — Modulith перезапустит при следующем старте
     @ApplicationModuleListener
     public void onComplaintCreated(ComplaintCreatedEvent event) {
         log.info("Routing complaint #{}", event.complaintId());
 
-        // 1. определяем отдел
         String deptCode  = resolveCode(event.category());
         String deptEmail = resolveEmail(event.category());
         String deptName  = resolveName(event.category());
 
-        // 2. сохраняем решение в СВОЕЙ таблице route_decisions
         RouteDecision decision = new RouteDecision();
         decision.setComplaintId(event.complaintId());
         decision.setDepartmentCode(deptCode);
@@ -41,7 +34,6 @@ public class RoutingService {
         decision.setDecidedAt(LocalDateTime.now());
         repository.save(decision);
 
-        // 3. публикуем дальше — notifications услышит
         ComplaintRoutedEvent event1 = new ComplaintRoutedEvent(
                 event.complaintId(),
                 deptEmail,
