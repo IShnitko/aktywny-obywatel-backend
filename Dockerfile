@@ -9,7 +9,6 @@ COPY routing/pom.xml routing/
 COPY notifications/pom.xml notifications/
 COPY analytics/pom.xml analytics/
 COPY web/pom.xml web/
-# сначала качаем зависимости (кэшируется Docker'ом)
 RUN mvn dependency:go-offline -pl web --also-make
 
 COPY . .
