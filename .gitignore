@@ -39,7 +39,6 @@ build/
 
 ### Mac OS ###
 .DS_Store
-HELP.md
 .mvn/wrapper/maven-wrapper.jar
 
 ### IntelliJ IDEA ###
