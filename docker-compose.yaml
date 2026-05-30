@@ -42,6 +42,7 @@ services:
     container_name: aktywny-app
     ports:
       - "8080:8080"
+      - "8443:8443"
     environment:
       # PostgreSQL
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/aktywny_obywatel
