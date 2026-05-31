@@ -3,6 +3,7 @@ package pl.edu.pwr.io;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import pl.edu.pwr.io.user.User;
 
 import java.time.Instant;
 

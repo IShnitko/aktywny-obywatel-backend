@@ -1,4 +1,4 @@
-package pl.edu.pwr.io;
+package pl.edu.pwr.io.user;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
