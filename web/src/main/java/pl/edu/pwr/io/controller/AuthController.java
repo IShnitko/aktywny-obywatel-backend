@@ -9,6 +9,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import pl.edu.pwr.io.*;
@@ -32,11 +33,11 @@ public class AuthController {
         try {
             RegisterUserResponseDto response = authService.register(request);
             return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(response));
-        }
-        catch (BusinessException e) {
+        } catch (BusinessException e) {
             return ResponseEntity.status(e.getStatus()).body(ApiResponse.error(e.getMessage()));
         }
     }
+
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<LoginResponse>> login(@RequestBody LoginRequest request) {
         log.debug("Login request: {}", request);
@@ -46,9 +47,18 @@ public class AuthController {
             );
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
+
             boolean apiToken = false;
             String jwt = jwtService.generateToken(request.email(), apiToken);
-            LoginResponse response = new LoginResponse(jwt, request.email(), "TODO", apiToken);
+
+            String role = authentication.getAuthorities().stream()
+                    .findFirst()
+                    .map(GrantedAuthority::getAuthority)
+                    .map(r -> r.replace("ROLE_", ""))
+                    .map(String::toLowerCase)
+                    .orElse("user");
+
+            LoginResponse response = new LoginResponse(jwt, request.email(), role, apiToken);
             return ResponseEntity.ok(ApiResponse.ok(response));
         } catch (DisabledException e) {
             log.warn("User disabled {}", request.email());
@@ -57,13 +67,13 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("Błędny email lub hasło"));
         }
     }
+
     @PostMapping("/verify")
     public ResponseEntity<ApiResponse<String>> verify(@RequestParam("token") String token) {
         log.debug("Verify request: {}", token);
         try {
             authService.verify(token);
-        }
-        catch (BusinessException e) {
+        } catch (BusinessException e) {
             return ResponseEntity.status(e.getStatus()).body(ApiResponse.error(e.getMessage()));
         }
 
