@@ -14,9 +14,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.LogoutConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -24,8 +22,6 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import pl.edu.pwr.io.UserRepository;
-
 import java.time.Duration;
 import java.util.List;
 
@@ -47,18 +43,14 @@ public class SecurityConfig {
             "/api/complaints/**",
             "/error"
     };
-
-    private final UserRepository userRepository;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final int httpPort;
     private final int httpsPort;
 
     public SecurityConfig(
-            UserRepository userRepository,
             JwtAuthenticationFilter jwtAuthenticationFilter,
             @Value("${server.http.port}") int httpPort,
             @Value("${server.port}") int httpsPort) {
-        this.userRepository = userRepository;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.httpPort = httpPort;
         this.httpsPort = httpsPort;
@@ -78,18 +70,6 @@ public class SecurityConfig {
         connector.setSecure(false);
         connector.setRedirectPort(httpsPort);
         return connector;
-    }
-
-    @Bean
-    public UserDetailsService userDetailsService() {
-        return username -> userRepository.findByEmail(username)
-                .map(user -> User
-                        .withUsername(user.getEmail())
-                        .password(user.getPasswordHash())
-                        .roles(user.isAdmin() ? "ADMIN" : "USER")
-                        .disabled(!user.isVerified())
-                        .build())
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
     }
 
     @Bean
@@ -146,7 +126,7 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        // Replace with URL
+        // TODO: Replace with URL
         configuration.setAllowedOrigins(List.of("*"));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 
