@@ -4,5 +4,5 @@ public record LoginResponse(
     String token,
     String email,
     String role,
-    Boolean apiToken
+    Boolean is_api
 ) {}
