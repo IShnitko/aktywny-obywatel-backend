@@ -68,7 +68,6 @@ public class SecurityConfig {
         connector.setScheme("http");
         connector.setPort(httpPort);
         connector.setSecure(false);
-        connector.setRedirectPort(httpsPort);
         return connector;
     }
 
@@ -99,12 +98,14 @@ public class SecurityConfig {
             DaoAuthenticationProvider authenticationProvider
     ) throws Exception {
         http
-                .headers(headers ->
-                        headers.httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(Duration.ofDays(365).toSeconds()))
-                )
-                .requiresChannel(channel ->
-                        channel.anyRequest().requiresSecure()
-                )
+//TODO: Require https
+
+//                .headers(headers ->
+//                        headers.httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(Duration.ofDays(365).toSeconds()))
+//                )
+//                .requiresChannel(channel ->
+//                        channel.anyRequest().requiresSecure()
+//                )
                 .cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
