@@ -20,16 +20,26 @@ public class Complaint {
     private String title;
     private String address;
     private String category;
+    private String description;
 
     @Enumerated(EnumType.STRING)
     private ComplaintStatus status;
 
     private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 
     @PrePersist
     void onCreate() {
         this.createdAt = LocalDateTime.now();
-        this.status = ComplaintStatus.NEW;
+        this.updatedAt = LocalDateTime.now();
+        if (this.status == null) {
+            this.status = ComplaintStatus.NEW;
+        }
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
     }
 }
 

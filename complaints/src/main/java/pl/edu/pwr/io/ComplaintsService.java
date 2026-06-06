@@ -25,6 +25,7 @@ public class ComplaintsService {
         complaint.setTitle(request.title());
         complaint.setAddress(request.address());
         complaint.setCategory(request.category());
+        complaint.setDescription(request.description());
         Complaint saved = repository.save(complaint);
 
         ComplaintCreatedEvent event = new ComplaintCreatedEvent(
@@ -44,16 +45,26 @@ public class ComplaintsService {
     public ComplaintResponseDto getById(Long id) {
         Complaint c = repository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("Complaint not found"));
-        return new ComplaintResponseDto(c.getId(), c.getStatus());
+        return mapToDto(c);
     }
 
     public List<ComplaintResponseDto> getAll() {
         return repository.findAll()
                 .stream()
-                .map(o -> new ComplaintResponseDto(
-                        o.getId(),
-                        o.getStatus()
-                ))
+                .map(this::mapToDto)
                 .toList();
+    }
+
+    private ComplaintResponseDto mapToDto(Complaint complaint) {
+        return new ComplaintResponseDto(
+                complaint.getId(),
+                complaint.getTitle(),
+                complaint.getAddress(),
+                complaint.getCategory(),
+                complaint.getDescription(),
+                complaint.getStatus(),
+                complaint.getCreatedAt(),
+                complaint.getUpdatedAt()
+        );
     }
 }
