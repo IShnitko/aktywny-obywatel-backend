@@ -8,8 +8,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 
-//@Entity
-//@Table(name = "analytics_stats")
+@Entity
+@Table(name = "analytics_stats")
 @Data
 @NoArgsConstructor
 public class AnalyticsStat {
