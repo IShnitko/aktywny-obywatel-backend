@@ -1,0 +1,177 @@
+package pl.edu.pwr.io.controller;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import pl.edu.pwr.io.*;
+
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(ComplaintController.class)
+@DisplayName("ComplaintController Integration Tests")
+class ComplaintControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @MockitoBean
+    private ComplaintsService complaintService;
+
+    @MockitoBean
+    private FileUploadService fileUploadService;
+
+    private ComplaintResponseDto complaintDto;
+    private ComplaintRequestDto requestDto;
+    private FileAttachmentDto fileDto;
+
+    @BeforeEach
+    void setUp() {
+        requestDto = new ComplaintRequestDto(
+                "Test Complaint",
+                "123 Main St",
+                "road",
+                "Test description"
+        );
+
+        complaintDto = new ComplaintResponseDto(
+                1L,
+                "Test Complaint",
+                "123 Main St",
+                "road",
+                "Test description",
+                ComplaintStatus.NEW,
+                java.time.LocalDateTime.now(),
+                java.time.LocalDateTime.now()
+        );
+
+        fileDto = new FileAttachmentDto(
+                1L,
+                "test.pdf",
+                "complaint-1/uuid_test.pdf",
+                "application/pdf",
+                1024L,
+                java.time.LocalDateTime.now().toString()
+        );
+    }
+
+    @Test
+    @DisplayName("Should create complaint successfully")
+    void testCreateComplaint() throws Exception {
+        // Arrange
+        when(complaintService.create(any(ComplaintRequestDto.class))).thenReturn(complaintDto);
+
+        // Act & Assert
+        mockMvc.perform(post("/api/complaints")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(requestDto)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(1L))
+                .andExpect(jsonPath("$.data.title").value("Test Complaint"));
+
+        verify(complaintService, times(1)).create(any(ComplaintRequestDto.class));
+    }
+
+    @Test
+    @DisplayName("Should get complaint by ID")
+    void testGetComplaintById() throws Exception {
+        // Arrange
+        when(complaintService.getById(1L)).thenReturn(complaintDto);
+
+        // Act & Assert
+        mockMvc.perform(get("/api/complaints/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(1L))
+                .andExpect(jsonPath("$.data.title").value("Test Complaint"));
+
+        verify(complaintService, times(1)).getById(1L);
+    }
+
+    @Test
+    @DisplayName("Should get all complaints")
+    void testGetAllComplaints() throws Exception {
+        // Arrange
+        List<ComplaintResponseDto> complaints = List.of(complaintDto);
+        when(complaintService.getAll()).thenReturn(complaints);
+
+        // Act & Assert
+        mockMvc.perform(get("/api/complaints"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].id").value(1L))
+                .andExpect(jsonPath("$.data[0].title").value("Test Complaint"));
+
+        verify(complaintService, times(1)).getAll();
+    }
+
+    @Test
+    @DisplayName("Should upload file attachment")
+    void testUploadAttachment() throws Exception {
+        // Arrange
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "test.pdf",
+                "application/pdf",
+                "test content".getBytes()
+        );
+
+        when(fileUploadService.uploadAttachment(1L, file)).thenReturn(fileDto);
+
+        // Act & Assert
+        mockMvc.perform(multipart("/api/complaints/1/attachments")
+                .file(file))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.fileName").value("test.pdf"));
+
+        verify(fileUploadService, times(1)).uploadAttachment(anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("Should get complaint attachments")
+    void testGetAttachments() throws Exception {
+        // Arrange
+        List<FileAttachmentDto> files = List.of(fileDto);
+        when(fileUploadService.getAttachmentsByComplaint(1L)).thenReturn(files);
+
+        // Act & Assert
+        mockMvc.perform(get("/api/complaints/1/attachments"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].fileName").value("test.pdf"));
+
+        verify(fileUploadService, times(1)).getAttachmentsByComplaint(1L);
+    }
+
+    @Test
+    @DisplayName("Should delete attachment")
+    void testDeleteAttachment() throws Exception {
+        // Arrange
+        doNothing().when(fileUploadService).deleteAttachment(1L);
+
+        // Act & Assert
+        mockMvc.perform(delete("/api/complaints/attachments/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        verify(fileUploadService, times(1)).deleteAttachment(1L);
+    }
+}
+
