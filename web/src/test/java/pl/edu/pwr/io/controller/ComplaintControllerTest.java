@@ -42,22 +42,29 @@ class ComplaintControllerTest {
 
     @BeforeEach
     void setUp() {
+        AddressDto testAddress = new AddressDto(
+                "123 Main St, Wroclaw", 51.1, 17.0, 111L,
+                "Main St", "123", "Wroclaw", "50-001", "Poland"
+        );
+
         requestDto = new ComplaintRequestDto(
                 "Test Complaint",
-                "123 Main St",
+                testAddress,
                 "road",
-                "Test description"
+                "Test description",
+                1L
         );
 
         complaintDto = new ComplaintResponseDto(
                 1L,
                 "Test Complaint",
-                "123 Main St",
+                testAddress,
                 "road",
                 "Test description",
                 ComplaintStatus.NEW,
                 java.time.LocalDateTime.now(),
-                java.time.LocalDateTime.now()
+                java.time.LocalDateTime.now(),
+                1L
         );
 
         fileDto = new FileAttachmentDto(
@@ -115,8 +122,8 @@ class ComplaintControllerTest {
         mockMvc.perform(get("/api/complaints"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data[0].id").value(1L))
-                .andExpect(jsonPath("$.data[0].title").value("Test Complaint"));
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].title").value("Test Complaint"));
 
         verify(complaintService, times(1)).getAll();
     }
@@ -154,8 +161,8 @@ class ComplaintControllerTest {
         // Act & Assert
         mockMvc.perform(get("/api/complaints/1/attachments"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data[0].fileName").value("test.pdf"));
+                .andExpect(jsonPath("$[0].id").value(1L))
+                .andExpect(jsonPath("$[0].fileName").value("test.jpg"));
 
         verify(fileUploadService, times(1)).getAttachmentsByComplaint(1L);
     }

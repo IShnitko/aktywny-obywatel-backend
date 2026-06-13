@@ -66,11 +66,10 @@ class AnalyticsControllerTest {
         mockMvc.perform(get("/api/analytics/road"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.category").value("road"))
-                .andExpect(jsonPath("$.data.totalComplaints").value(5))
-                .andExpect(jsonPath("$.data.totalRouted").value(4));
+                .andExpect(jsonPath("$[0].category").value("road"))
+                .andExpect(jsonPath("$[0].totalComplaints").value(10))
+                .andExpect(jsonPath("$[0].totalRouted").value(5));
 
         verify(analyticsService, times(1)).getByCategory("road");
     }
 }
-

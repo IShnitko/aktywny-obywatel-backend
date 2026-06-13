@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import pl.edu.pwr.io.AnalyticsService;
 import pl.edu.pwr.io.AnalyticsStatDto;
-import pl.edu.pwr.io.common.ApiResponse;
 
 import java.util.List;
 
@@ -21,12 +20,12 @@ public class AnalyticsController {
     private final AnalyticsService analyticsService;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<AnalyticsStatDto>>> getAll() {
-        return ResponseEntity.ok(ApiResponse.ok(analyticsService.getAll()));
+    public ResponseEntity<List<AnalyticsStatDto>> getAll() {
+        return ResponseEntity.ok(analyticsService.getAll());
     }
 
     @GetMapping("/{category}")
-    public ResponseEntity<ApiResponse<AnalyticsStatDto>> getByCategory(@PathVariable String category) {
-        return ResponseEntity.ok(ApiResponse.ok(analyticsService.getByCategory(category)));
+    public ResponseEntity<AnalyticsStatDto> getByCategory(@PathVariable String category) {
+        return ResponseEntity.ok(analyticsService.getByCategory(category));
     }
 }

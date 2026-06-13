@@ -14,8 +14,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import pl.edu.pwr.io.*;
 import pl.edu.pwr.io.config.JwtService;
-import pl.edu.pwr.io.common.ApiResponse;
 import pl.edu.pwr.io.common.BusinessException;
+import java.util.Map;
 
 @Slf4j
 @RestController
@@ -28,18 +28,18 @@ public class AuthController {
     private final JwtService jwtService;
 
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<RegisterUserResponseDto>> register(@RequestBody RegisterUserRequestDto request) {
+    public ResponseEntity<?> register(@RequestBody RegisterUserRequestDto request) {
         log.debug("Register request: {}", request);
         try {
             RegisterUserResponseDto response = authService.register(request);
-            return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok(response));
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (BusinessException e) {
-            return ResponseEntity.status(e.getStatus()).body(ApiResponse.error(e.getMessage()));
+            return ResponseEntity.status(e.getStatus()).body(Map.of("error", e.getMessage()));
         }
     }
 
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<LoginResponse>> login(@RequestBody LoginRequest request) {
+    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
         log.debug("Login request: {}", request);
         try {
             Authentication authentication = authenticationManager.authenticate(
@@ -59,24 +59,24 @@ public class AuthController {
                     .orElse("user");
 
             LoginResponse response = new LoginResponse(jwt, request.email(), role, apiToken);
-            return ResponseEntity.ok(ApiResponse.ok(response));
+            return ResponseEntity.ok(response);
         } catch (DisabledException e) {
             log.warn("User disabled {}", request.email());
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.error("Konto zablokowane"));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Konto zablokowane"));
         } catch (BadCredentialsException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("Błędny email lub hasło"));
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Błędny email lub hasło"));
         }
     }
 
     @PostMapping("/verify")
-    public ResponseEntity<ApiResponse<String>> verify(@RequestParam("token") String token) {
+    public ResponseEntity<?> verify(@RequestParam("token") String token) {
         log.debug("Verify request: {}", token);
         try {
             authService.verify(token);
         } catch (BusinessException e) {
-            return ResponseEntity.status(e.getStatus()).body(ApiResponse.error(e.getMessage()));
+            return ResponseEntity.status(e.getStatus()).body(Map.of("error", e.getMessage()));
         }
 
-        return ResponseEntity.ok(ApiResponse.ok("Konto zweryfikowane"));
+        return ResponseEntity.ok(Map.of("message", "Konto zweryfikowane"));
     }
 }
