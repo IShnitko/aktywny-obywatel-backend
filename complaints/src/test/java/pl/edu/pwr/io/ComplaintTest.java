@@ -18,13 +18,20 @@ class ComplaintTest {
     @Autowired
     private ComplaintRepository repository;
 
+    private AddressData createTestAddress() {
+        return new AddressData(
+                "123 Main, Wroclaw", 51.1, 17.0, 111L,
+                "Main", "123", "Wroclaw", "50-001", "Poland"
+        );
+    }
+
     @Test
     @DisplayName("Should create complaint with default status NEW")
     void testCreateComplaint() {
         // Arrange
         Complaint complaint = new Complaint();
         complaint.setTitle("Test");
-        complaint.setAddress("123 Main");
+        complaint.setAddress(createTestAddress());
         complaint.setCategory("road");
         complaint.setDescription("Test description");
 
@@ -37,6 +44,8 @@ class ComplaintTest {
         assertEquals(ComplaintStatus.NEW, saved.getStatus());
         assertNotNull(saved.getCreatedAt());
         assertNotNull(saved.getUpdatedAt());
+        assertNotNull(saved.getAddress());
+        assertEquals("123 Main, Wroclaw", saved.getAddress().getDisplayName());
     }
 
     @Test
@@ -45,7 +54,7 @@ class ComplaintTest {
         // Arrange
         Complaint complaint = new Complaint();
         complaint.setTitle("Test");
-        complaint.setAddress("123 Main");
+        complaint.setAddress(createTestAddress());
         complaint.setCategory("road");
         complaint.setDescription("Test description");
 
@@ -66,7 +75,7 @@ class ComplaintTest {
         // Arrange
         Complaint complaint = new Complaint();
         complaint.setTitle("Test");
-        complaint.setAddress("123 Main");
+        complaint.setAddress(createTestAddress());
         complaint.setCategory("road");
 
         Complaint saved = repository.save(complaint);
@@ -85,7 +94,7 @@ class ComplaintTest {
         // Arrange
         Complaint complaint = new Complaint();
         complaint.setTitle("Test");
-        complaint.setAddress("123 Main");
+        complaint.setAddress(createTestAddress());
         complaint.setCategory("road");
 
         Complaint saved = repository.save(complaint);
@@ -98,4 +107,3 @@ class ComplaintTest {
         assertFalse(repository.findById(id).isPresent());
     }
 }
-

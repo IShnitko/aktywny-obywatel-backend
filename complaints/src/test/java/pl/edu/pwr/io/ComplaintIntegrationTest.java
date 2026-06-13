@@ -23,13 +23,20 @@ class ComplaintIntegrationTest {
     @Autowired
     private FileAttachmentRepository fileRepository;
 
+    private AddressData createAddress(String displayName) {
+        return new AddressData(
+                displayName, 51.1, 17.0, 111L,
+                "Street", "1", "Wroclaw", "50-001", "Poland"
+        );
+    }
+
     @Test
     @DisplayName("Should create complaint and attach files")
     void testComplaintWithFiles() {
         // Step 1: Create complaint
         Complaint complaint = new Complaint();
         complaint.setTitle("Broken road");
-        complaint.setAddress("Main St 123");
+        complaint.setAddress(createAddress("Main St 123"));
         complaint.setCategory("road");
         complaint.setDescription("Large pothole");
 
@@ -132,10 +139,10 @@ class ComplaintIntegrationTest {
     }
 
     // Helper methods
-    private Complaint createComplaint(String title, String address, String category) {
+    private Complaint createComplaint(String title, String addressName, String category) {
         Complaint complaint = new Complaint();
         complaint.setTitle(title);
-        complaint.setAddress(address);
+        complaint.setAddress(createAddress(addressName));
         complaint.setCategory(category);
         complaint.setDescription("Description for " + title);
         return complaintRepository.save(complaint);
@@ -152,5 +159,3 @@ class ComplaintIntegrationTest {
         return fileRepository.save(attachment);
     }
 }
-
-

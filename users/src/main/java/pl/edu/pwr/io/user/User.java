@@ -22,6 +22,9 @@ public class User {
     @Column(nullable = false)
     private String passwordHash;
 
+    private String firstName;
+    private String lastName;
+
     private boolean isVerified;
     private boolean isAdmin;
 

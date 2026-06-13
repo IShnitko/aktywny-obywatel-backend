@@ -86,6 +86,14 @@ public class AuthService {
             log.error("Empty password");
             throw new BusinessException("Encoded password is required", HttpStatus.BAD_REQUEST);
         }
+        if (request.firstName() == null || request.firstName().isBlank()) {
+            log.error("Empty first name");
+            throw new BusinessException("First name is required", HttpStatus.BAD_REQUEST);
+        }
+        if (request.lastName() == null || request.lastName().isBlank()) {
+            log.error("Empty last name");
+            throw new BusinessException("Last name is required", HttpStatus.BAD_REQUEST);
+        }
 
         String email = validateEmail(request.email());
         if (userRepository.existsByEmail(email)) {
@@ -106,6 +114,8 @@ public class AuthService {
         user.setEmail(email);
         user.setPhoneNumberHash(phoneHash);
         user.setPasswordHash(encodedPassword);
+        user.setFirstName(request.firstName().trim());
+        user.setLastName(request.lastName().trim());
         user.setVerified(false);
         user.setAdmin(false);
 

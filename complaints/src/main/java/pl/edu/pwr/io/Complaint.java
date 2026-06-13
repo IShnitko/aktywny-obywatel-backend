@@ -18,7 +18,10 @@ public class Complaint {
     private Long id;
 
     private String title;
-    private String address;
+
+    @Embedded
+    private AddressData address;
+
     private String category;
     private String description;
 
@@ -27,6 +30,8 @@ public class Complaint {
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    private Long userId;
 
     @PrePersist
     void onCreate() {
@@ -42,4 +47,3 @@ public class Complaint {
         this.updatedAt = LocalDateTime.now();
     }
 }
-

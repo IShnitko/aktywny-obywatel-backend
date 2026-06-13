@@ -29,7 +29,7 @@ class FileAttachmentTest {
         // Arrange
         Complaint complaint = new Complaint();
         complaint.setTitle("Test");
-        complaint.setAddress("123 Main");
+        complaint.setAddress(new AddressData("123 Main", 51.1, 17.0, 111L, "Main", "123", "Wroclaw", "50-001", "Poland"));
         complaint.setCategory("road");
         Complaint saved = complaintRepository.save(complaint);
 
@@ -57,7 +57,7 @@ class FileAttachmentTest {
         // Arrange
         Complaint complaint = new Complaint();
         complaint.setTitle("Test");
-        complaint.setAddress("123 Main");
+        complaint.setAddress(new AddressData("123 Main", 51.1, 17.0, 111L, "Main", "123", "Wroclaw", "50-001", "Poland"));
         complaint.setCategory("road");
         Complaint saved = complaintRepository.save(complaint);
 
@@ -82,7 +82,7 @@ class FileAttachmentTest {
         // Arrange
         Complaint complaint = new Complaint();
         complaint.setTitle("Test");
-        complaint.setAddress("123 Main");
+        complaint.setAddress(new AddressData("123 Main", 51.1, 17.0, 111L, "Main", "123", "Wroclaw", "50-001", "Poland"));
         complaint.setCategory("road");
         Complaint saved = complaintRepository.save(complaint);
 
@@ -103,7 +103,7 @@ class FileAttachmentTest {
         // Arrange
         Complaint complaint = new Complaint();
         complaint.setTitle("Test");
-        complaint.setAddress("123 Main");
+        complaint.setAddress(new AddressData("123 Main", 51.1, 17.0, 111L, "Main", "123", "Wroclaw", "50-001", "Poland"));
         complaint.setCategory("road");
         Complaint saved = complaintRepository.save(complaint);
 

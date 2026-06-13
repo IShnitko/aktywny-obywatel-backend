@@ -3,6 +3,7 @@ package pl.edu.pwr.io;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.edu.pwr.io.common.BusinessException;
@@ -20,31 +21,40 @@ public class ComplaintsService {
     private final ApplicationEventPublisher events;
 
     public ComplaintResponseDto create(ComplaintRequestDto request) {
+        if (request.address() == null) {
+            throw new BusinessException("Address is required", HttpStatus.BAD_REQUEST);
+        }
 
         Complaint complaint = new Complaint();
         complaint.setTitle(request.title());
-        complaint.setAddress(request.address());
+        complaint.setAddress(convertAddressDto(request.address()));
         complaint.setCategory(request.category());
         complaint.setDescription(request.description());
+        complaint.setUserId(request.userId());
+
         Complaint saved = repository.save(complaint);
 
+        String displayName = saved.getAddress() != null ? saved.getAddress().getDisplayName() : null;
         ComplaintCreatedEvent event = new ComplaintCreatedEvent(
                 saved.getId(),
                 saved.getCategory(),
-                saved.getAddress()
+                displayName
         );
         events.publishEvent(event);
-        log.info("Logged publishing event: " + event);
+        log.info("Published: {}", event);
 
-        ComplaintResponseDto complaintResponseDto = new ComplaintResponseDto(saved.getId(), saved.getStatus());
-        log.info("Response: " + complaintResponseDto);
+        ComplaintResponseDto complaintResponseDto = mapToDto(saved);
+        log.info("Response: {}", complaintResponseDto);
         return complaintResponseDto;
     }
 
     @Transactional(readOnly = true)
     public ComplaintResponseDto getById(Long id) {
         Complaint c = repository.findById(id)
-                .orElseThrow(() -> BusinessException.notFound("Complaint not found"));
+                .orElseThrow(() -> {
+                    log.error("Complaint not found with id: {}", id);
+                    return new BusinessException("Complaint not found", HttpStatus.NOT_FOUND);
+                });
         return mapToDto(c);
     }
 
@@ -59,12 +69,47 @@ public class ComplaintsService {
         return new ComplaintResponseDto(
                 complaint.getId(),
                 complaint.getTitle(),
-                complaint.getAddress(),
+                convertAddressDataToDto(complaint.getAddress()),
                 complaint.getCategory(),
                 complaint.getDescription(),
                 complaint.getStatus(),
                 complaint.getCreatedAt(),
-                complaint.getUpdatedAt()
+                complaint.getUpdatedAt(),
+                complaint.getUserId()
+        );
+    }
+
+    private AddressData convertAddressDto(AddressDto addressDto) {
+        if (addressDto == null) {
+            return null;
+        }
+        return new AddressData(
+                addressDto.displayName(),
+                addressDto.latitude(),
+                addressDto.longitude(),
+                addressDto.osmPlaceId(),
+                addressDto.street(),
+                addressDto.houseNumber(),
+                addressDto.city(),
+                addressDto.postalCode(),
+                addressDto.country()
+        );
+    }
+
+    private AddressDto convertAddressDataToDto(AddressData addressData) {
+        if (addressData == null) {
+            return null;
+        }
+        return new AddressDto(
+                addressData.getDisplayName(),
+                addressData.getLatitude(),
+                addressData.getLongitude(),
+                addressData.getOsmPlaceId(),
+                addressData.getStreet(),
+                addressData.getHouseNumber(),
+                addressData.getCity(),
+                addressData.getPostalCode(),
+                addressData.getCountry()
         );
     }
 }

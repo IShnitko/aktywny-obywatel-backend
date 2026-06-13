@@ -28,9 +28,22 @@ class ComplaintsServiceTest {
     @InjectMocks
     private ComplaintsService complaintService;
 
+    private AddressDto testAddressDto;
+    private AddressData testAddressData;
+
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
+        testAddressDto = new AddressDto(
+                "Main St 123, Wroclaw, Poland",
+                51.1079, 17.0385, 12345L,
+                "Main St", "123", "Wroclaw", "50-001", "Poland"
+        );
+        testAddressData = new AddressData(
+                "Main St 123, Wroclaw, Poland",
+                51.1079, 17.0385, 12345L,
+                "Main St", "123", "Wroclaw", "50-001", "Poland"
+        );
     }
 
     @Test
@@ -39,20 +52,22 @@ class ComplaintsServiceTest {
         // Arrange
         ComplaintRequestDto request = new ComplaintRequestDto(
                 "Broken road",
-                "Main St 123",
+                testAddressDto,
                 "road",
-                "Large pothole"
+                "Large pothole",
+                1L
         );
 
         Complaint savedComplaint = new Complaint();
         savedComplaint.setId(1L);
         savedComplaint.setTitle(request.title());
-        savedComplaint.setAddress(request.address());
+        savedComplaint.setAddress(testAddressData);
         savedComplaint.setCategory(request.category());
         savedComplaint.setDescription(request.description());
         savedComplaint.setStatus(ComplaintStatus.NEW);
         savedComplaint.setCreatedAt(LocalDateTime.now());
         savedComplaint.setUpdatedAt(LocalDateTime.now());
+        savedComplaint.setUserId(1L);
 
         when(complaintRepository.save(any(Complaint.class))).thenReturn(savedComplaint);
 
@@ -64,11 +79,26 @@ class ComplaintsServiceTest {
         assertEquals(1L, response.id());
         assertEquals(ComplaintStatus.NEW, response.status());
         assertEquals(request.title(), response.title());
-        assertEquals(request.address(), response.address());
+        assertNotNull(response.address());
+        assertEquals(testAddressDto.displayName(), response.address().displayName());
         assertEquals(request.category(), response.category());
         assertEquals(request.description(), response.description());
+        assertEquals(1L, response.userId());
         verify(complaintRepository, times(1)).save(any(Complaint.class));
-        verify(eventPublisher, times(1)).publishEvent(any());
+        verify(eventPublisher, times(1)).publishEvent(any(Object.class));
+    }
+
+    @Test
+    @DisplayName("Should throw exception when address is null")
+    void testCreateComplaintWithoutAddress() {
+        // Arrange
+        ComplaintRequestDto request = new ComplaintRequestDto(
+                "Broken road", null, "road", "Large pothole", 1L
+        );
+
+        // Act & Assert
+        assertThrows(BusinessException.class, () -> complaintService.create(request));
+        verify(complaintRepository, never()).save(any(Complaint.class));
     }
 
     @Test
@@ -78,12 +108,13 @@ class ComplaintsServiceTest {
         Complaint complaint = new Complaint();
         complaint.setId(1L);
         complaint.setTitle("Test");
-        complaint.setAddress("123 Main");
+        complaint.setAddress(testAddressData);
         complaint.setCategory("road");
         complaint.setDescription("Test description");
         complaint.setStatus(ComplaintStatus.ROUTED);
         complaint.setCreatedAt(LocalDateTime.now());
         complaint.setUpdatedAt(LocalDateTime.now());
+        complaint.setUserId(1L);
 
         when(complaintRepository.findById(1L)).thenReturn(Optional.of(complaint));
 
@@ -95,6 +126,8 @@ class ComplaintsServiceTest {
         assertEquals(1L, response.id());
         assertEquals("Test", response.title());
         assertEquals(ComplaintStatus.ROUTED, response.status());
+        assertNotNull(response.address());
+        assertEquals("Main St 123, Wroclaw, Poland", response.address().displayName());
         verify(complaintRepository, times(1)).findById(1L);
     }
 
@@ -155,4 +188,3 @@ class ComplaintsServiceTest {
         verify(complaintRepository, times(1)).findAll();
     }
 }
-
