@@ -64,7 +64,8 @@ class ComplaintControllerTest {
                 ComplaintStatus.NEW,
                 java.time.LocalDateTime.now(),
                 java.time.LocalDateTime.now(),
-                1L
+                1L,
+                0
         );
 
         fileDto = new FileAttachmentDto(

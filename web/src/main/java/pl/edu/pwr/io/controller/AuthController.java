@@ -1,5 +1,10 @@
 package pl.edu.pwr.io.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -21,6 +26,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
+@Tag(name = "Autoryzacja", description = "Rejestracja, logowanie i weryfikacja konta")
 public class AuthController {
 
     private final AuthService authService;
@@ -28,6 +34,14 @@ public class AuthController {
     private final JwtService jwtService;
 
     @PostMapping("/register")
+    @Operation(
+            summary = "Rejestracja nowego użytkownika",
+            description = "Tworzy nowe konto użytkownika i zwraca token weryfikacyjny do aktywacji",
+            responses = {
+                    @ApiResponse(responseCode = "201", description = "Użytkownik zarejestrowany pomyślnie"),
+                    @ApiResponse(responseCode = "409", description = "Użytkownik z podanym emailem już istnieje")
+            }
+    )
     public ResponseEntity<?> register(@RequestBody RegisterUserRequestDto request) {
         log.debug("Register request: {}", request);
         try {
@@ -39,6 +53,15 @@ public class AuthController {
     }
 
     @PostMapping("/login")
+    @Operation(
+            summary = "Logowanie użytkownika",
+            description = "Uwierzytelnia użytkownika i zwraca token JWT",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Logowanie pomyślne, token JWT zwrócony"),
+                    @ApiResponse(responseCode = "401", description = "Nieprawidłowy email lub hasło"),
+                    @ApiResponse(responseCode = "403", description = "Konto niezweryfikowane lub zablokowane")
+            }
+    )
     public ResponseEntity<?> login(@RequestBody LoginRequest request) {
         log.debug("Login request: {}", request);
         try {
@@ -69,7 +92,17 @@ public class AuthController {
     }
 
     @PostMapping("/verify")
-    public ResponseEntity<?> verify(@RequestParam("token") String token) {
+    @Operation(
+            summary = "Weryfikacja konta",
+            description = "Aktywuje konto użytkownika za pomocą tokena z rejestracji",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Konto zweryfikowane pomyślnie"),
+                    @ApiResponse(responseCode = "400", description = "Nieprawidłowy lub wygasły token")
+            }
+    )
+    public ResponseEntity<?> verify(
+            @Parameter(description = "Token weryfikacyjny z rejestracji", example = "07a17489-14f5-455b-93dc-0f5e1d387084")
+            @RequestParam("token") String token) {
         log.debug("Verify request: {}", token);
         try {
             authService.verify(token);

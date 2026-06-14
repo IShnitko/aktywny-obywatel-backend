@@ -41,7 +41,10 @@ public class SecurityConfig {
             "/weryfikacja",
             "/api/auth/**",
             "/api/complaints/**",
-            "/error"
+            "/error",
+            "/v3/api-docs/**",
+            "/swagger-ui/**",
+            "/swagger-ui.html"
     };
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final int httpPort;

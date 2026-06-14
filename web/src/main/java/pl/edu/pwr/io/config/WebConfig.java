@@ -21,9 +21,13 @@ public class WebConfig implements WebMvcConfigurer {
                     protected Resource getResource(@NotNull String resourcePath, @NotNull Resource location) throws IOException {
                         Resource requestedResource = location.createRelative(resourcePath);
 
-                        return requestedResource.exists() && requestedResource.isReadable()
-                                ? requestedResource
-                                : location.createRelative("index.html");
+                        if (requestedResource.exists() && requestedResource.isReadable()) {
+                            return requestedResource;
+                        }
+                        if (resourcePath.startsWith("api/")) {
+                            return null;
+                        }
+                        return location.createRelative("index.html");
                     }
                 });
     }

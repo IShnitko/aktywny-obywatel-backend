@@ -143,4 +143,18 @@ public class AuthService {
         userRepository.save(user);
         verificationTokenRepository.delete(verificationToken);
     }
+
+    public UserProfileDto getUserProfile(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new BusinessException("User not found", HttpStatus.NOT_FOUND));
+
+        return new UserProfileDto(
+                user.getId(),
+                user.getEmail(),
+                user.getFirstName(),
+                user.getLastName(),
+                user.isVerified(),
+                user.isAdmin()
+        );
+    }
 }
