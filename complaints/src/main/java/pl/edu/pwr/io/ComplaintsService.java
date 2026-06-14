@@ -58,6 +58,13 @@ public class ComplaintsService {
         return mapToDto(c);
     }
 
+    public void incrementViewCount(Long id) {
+        Complaint c = repository.findById(id)
+                .orElseThrow(() -> new BusinessException("Complaint not found", HttpStatus.NOT_FOUND));
+        c.incrementViewCount();
+        repository.save(c);
+    }
+
     public List<ComplaintResponseDto> getAll() {
         return repository.findAll()
                 .stream()
@@ -75,7 +82,8 @@ public class ComplaintsService {
                 complaint.getStatus(),
                 complaint.getCreatedAt(),
                 complaint.getUpdatedAt(),
-                complaint.getUserId()
+                complaint.getUserId(),
+                complaint.getViewCount()
         );
     }
 

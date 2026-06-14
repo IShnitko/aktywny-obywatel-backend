@@ -1,5 +1,10 @@
 package pl.edu.pwr.io.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
@@ -17,12 +22,22 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/complaints")
 @RequiredArgsConstructor
+@Tag(name = "Zgłoszenia", description = "Zarządzanie zgłoszeniami obywatelskimi")
+@SecurityRequirement(name = "bearerAuth")
 public class ComplaintController {
 
     private final ComplaintsService complaintService;
     private final FileUploadService fileUploadService;
 
     @PostMapping
+    @Operation(
+            summary = "Utworzenie nowego zgłoszenia",
+            description = "Tworzy nowe zgłoszenie z adresem OSM i przypisuje do użytkownika",
+            responses = {
+                    @ApiResponse(responseCode = "201", description = "Zgłoszenie utworzone pomyślnie"),
+                    @ApiResponse(responseCode = "400", description = "Błąd walidacji danych wejściowych")
+            }
+    )
     public ResponseEntity<ComplaintResponseDto> create(
             @Valid @RequestBody ComplaintRequestDto request) {
 
@@ -32,20 +47,58 @@ public class ComplaintController {
     }
 
     @GetMapping("/{id}")
+    @Operation(
+            summary = "Pobranie zgłoszenia po ID",
+            description = "Zwraca szczegóły zgłoszenia na podstawie jego identyfikatora",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Zgłoszenie znalezione"),
+                    @ApiResponse(responseCode = "404", description = "Zgłoszenie nie istnieje")
+            }
+    )
     public ResponseEntity<ComplaintResponseDto> getById(
+            @Parameter(description = "ID zgłoszenia", example = "1")
             @PathVariable Long id) {
 
         return ResponseEntity.ok(complaintService.getById(id));
     }
 
     @GetMapping
+    @Operation(
+            summary = "Pobranie wszystkich zgłoszeń",
+            description = "Zwraca listę wszystkich zgłoszeń w systemie"
+    )
     public ResponseEntity<List<ComplaintResponseDto>> getAll() {
 
         return ResponseEntity.ok(complaintService.getAll());
     }
 
+    @PostMapping("/{id}/views")
+    @Operation(
+            summary = "Inkrementacja licznika wyświetleń",
+            description = "Zwiększa licznik wyświetleń zgłoszenia o 1",
+            responses = {
+                    @ApiResponse(responseCode = "204", description = "Licznik zwiększony"),
+                    @ApiResponse(responseCode = "404", description = "Zgłoszenie nie istnieje")
+            }
+    )
+    public ResponseEntity<Void> incrementViewCount(
+            @Parameter(description = "ID zgłoszenia", example = "1")
+            @PathVariable Long id) {
+        complaintService.incrementViewCount(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{id}/attachments")
+    @Operation(
+            summary = "Przesłanie załącznika do zgłoszenia",
+            description = "Przesyła plik (zdjęcie, dokument) i przypisuje go do zgłoszenia. Plik jest zapisywany w MinIO",
+            responses = {
+                    @ApiResponse(responseCode = "201", description = "Załącznik przesłany pomyślnie"),
+                    @ApiResponse(responseCode = "404", description = "Zgłoszenie nie istnieje")
+            }
+    )
     public ResponseEntity<FileAttachmentDto> uploadAttachment(
+            @Parameter(description = "ID zgłoszenia", example = "1")
             @PathVariable Long id,
             @RequestParam("file") MultipartFile file) {
 
@@ -56,7 +109,12 @@ public class ComplaintController {
     }
 
     @GetMapping("/{id}/attachments")
+    @Operation(
+            summary = "Lista załączników zgłoszenia",
+            description = "Zwraca listę wszystkich załączników przypisanych do danego zgłoszenia"
+    )
     public ResponseEntity<List<FileAttachmentDto>> getAttachments(
+            @Parameter(description = "ID zgłoszenia", example = "1")
             @PathVariable Long id) {
 
         List<FileAttachmentDto> attachments = fileUploadService.getAttachmentsByComplaint(id);
@@ -64,7 +122,12 @@ public class ComplaintController {
     }
 
     @GetMapping("/attachments/{attachmentId}/download")
+    @Operation(
+            summary = "Pobranie pliku załącznika",
+            description = "Pobiera plik binarny załącznika z MinIO"
+    )
     public ResponseEntity<InputStreamResource> downloadAttachment(
+            @Parameter(description = "ID załącznika", example = "1")
             @PathVariable Long attachmentId) {
 
         InputStream stream = fileUploadService.downloadAttachment(attachmentId);
@@ -75,7 +138,16 @@ public class ComplaintController {
     }
 
     @DeleteMapping("/attachments/{attachmentId}")
+    @Operation(
+            summary = "Usunięcie załącznika",
+            description = "Usuwa załącznik z bazy danych i z MinIO",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Załącznik usunięty pomyślnie"),
+                    @ApiResponse(responseCode = "404", description = "Załącznik nie istnieje")
+            }
+    )
     public ResponseEntity<Void> deleteAttachment(
+            @Parameter(description = "ID załącznika", example = "1")
             @PathVariable Long attachmentId) {
 
         fileUploadService.deleteAttachment(attachmentId);

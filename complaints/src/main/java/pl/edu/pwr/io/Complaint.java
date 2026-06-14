@@ -33,6 +33,13 @@ public class Complaint {
 
     private Long userId;
 
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private int viewCount = 0;
+
+    public void incrementViewCount() {
+        this.viewCount++;
+    }
+
     @PrePersist
     void onCreate() {
         this.createdAt = LocalDateTime.now();
