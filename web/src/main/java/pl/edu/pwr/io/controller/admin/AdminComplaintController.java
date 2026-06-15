@@ -1,0 +1,100 @@
+package pl.edu.pwr.io.controller.admin;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import pl.edu.pwr.io.AuthService;
+import pl.edu.pwr.io.ComplaintResponseDto;
+import pl.edu.pwr.io.ComplaintStatus;
+import pl.edu.pwr.io.ComplaintUpdateDto;
+import pl.edu.pwr.io.ComplaintsService;
+import pl.edu.pwr.io.UserProfileDto;
+import pl.edu.pwr.io.FileUploadService;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping("/api/admin/complaints")
+@RequiredArgsConstructor
+@Tag(name = "Zgłoszenia - Panel Administratora", description = "Zarządzanie zgłoszeniami przez administratora")
+@SecurityRequirement(name = "bearerAuth")
+public class AdminComplaintController {
+
+    private final ComplaintsService complaintsService;
+    private final AuthService authService;
+    private final FileUploadService fileUploadService;
+
+    @GetMapping
+    @Operation(summary = "Pobranie wszystkich zgłoszeń z danymi autorów")
+    public ResponseEntity<List<AdminComplaintResponseDto>> getAll() {
+        List<AdminComplaintResponseDto> result = complaintsService.getAll().stream().map(complaint -> {
+            UserProfileDto author = null;
+            try {
+                if (complaint.userId() != null) {
+                    author = authService.getUserProfileById(complaint.userId());
+                }
+            } catch (Exception e) {
+                // author might be deleted or not found
+            }
+            return new AdminComplaintResponseDto(complaint, author);
+        }).collect(Collectors.toList());
+
+        return ResponseEntity.ok(result);
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Usunięcie zgłoszenia")
+    public ResponseEntity<Void> deleteComplaint(@PathVariable Long id) {
+        // delete attachments if any
+        try {
+            fileUploadService.getAttachmentsByComplaint(id).forEach(att -> fileUploadService.deleteAttachment(att.id()));
+        } catch (Exception e) {
+            // ignore if none found
+        }
+        complaintsService.deleteComplaint(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Edycja zgłoszenia (tytuł, opis, kategoria, status)")
+    public ResponseEntity<AdminComplaintResponseDto> updateComplaint(
+            @PathVariable Long id, 
+            @RequestBody ComplaintUpdateDto request) {
+        
+        ComplaintResponseDto updated = complaintsService.updateComplaint(id, request);
+        UserProfileDto author = null;
+        try {
+            if (updated.userId() != null) {
+                author = authService.getUserProfileById(updated.userId());
+            }
+        } catch (Exception e) {
+        }
+        
+        return ResponseEntity.ok(new AdminComplaintResponseDto(updated, author));
+    }
+
+    @PutMapping("/{id}/status")
+    @Operation(summary = "Szybka aktualizacja statusu zgłoszenia")
+    public ResponseEntity<AdminComplaintResponseDto> updateComplaintStatus(
+            @PathVariable Long id, 
+            @RequestBody StatusUpdateRequest request) {
+        
+        ComplaintUpdateDto updateDto = new ComplaintUpdateDto(null, null, null, request.status());
+        ComplaintResponseDto updated = complaintsService.updateComplaint(id, updateDto);
+        UserProfileDto author = null;
+        try {
+            if (updated.userId() != null) {
+                author = authService.getUserProfileById(updated.userId());
+            }
+        } catch (Exception e) {
+        }
+        
+        return ResponseEntity.ok(new AdminComplaintResponseDto(updated, author));
+    }
+
+    public record StatusUpdateRequest(ComplaintStatus status) {}
+}

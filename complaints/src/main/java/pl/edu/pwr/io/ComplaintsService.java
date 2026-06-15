@@ -72,6 +72,30 @@ public class ComplaintsService {
                 .toList();
     }
 
+    public void deleteComplaint(Long id) {
+        Complaint c = repository.findById(id)
+                .orElseThrow(() -> new BusinessException("Complaint not found", HttpStatus.NOT_FOUND));
+        // Note: attachments should ideally be deleted via an event or the fileUploadService.
+        // We'll publish an event so the web module can delete attachments in MinIO.
+        // Actually, we can just let the frontend/admin handle attachments deletion or do it later.
+        repository.delete(c);
+        log.info("Deleted complaint {}", id);
+    }
+
+    public ComplaintResponseDto updateComplaint(Long id, ComplaintUpdateDto request) {
+        Complaint c = repository.findById(id)
+                .orElseThrow(() -> new BusinessException("Complaint not found", HttpStatus.NOT_FOUND));
+        
+        if (request.title() != null) c.setTitle(request.title());
+        if (request.description() != null) c.setDescription(request.description());
+        if (request.category() != null) c.setCategory(request.category());
+        if (request.status() != null) c.setStatus(request.status());
+
+        Complaint saved = repository.save(c);
+        log.info("Updated complaint {}", saved.getId());
+        return mapToDto(saved);
+    }
+
     private ComplaintResponseDto mapToDto(Complaint complaint) {
         return new ComplaintResponseDto(
                 complaint.getId(),

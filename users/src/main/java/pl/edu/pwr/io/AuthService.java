@@ -157,4 +157,18 @@ public class AuthService {
                 user.isAdmin()
         );
     }
+
+    public UserProfileDto getUserProfileById(Long id) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("User not found", HttpStatus.NOT_FOUND));
+
+        return new UserProfileDto(
+                user.getId(),
+                user.getEmail(),
+                user.getFirstName(),
+                user.getLastName(),
+                user.isVerified(),
+                user.isAdmin()
+        );
+    }
 }
