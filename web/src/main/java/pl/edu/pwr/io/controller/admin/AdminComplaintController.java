@@ -65,7 +65,7 @@ public class AdminComplaintController {
             @PathVariable Long id, 
             @RequestBody ComplaintUpdateDto request) {
         
-        ComplaintResponseDto updated = complaintsService.updateComplaint(id, request);
+        ComplaintResponseDto updated = complaintsService.updateComplaint(id, request, "ADMIN", null);
         UserProfileDto author = null;
         try {
             if (updated.userId() != null) {
@@ -83,8 +83,8 @@ public class AdminComplaintController {
             @PathVariable Long id, 
             @RequestBody StatusUpdateRequest request) {
         
-        ComplaintUpdateDto updateDto = new ComplaintUpdateDto(null, null, null, request.status());
-        ComplaintResponseDto updated = complaintsService.updateComplaint(id, updateDto);
+        ComplaintUpdateDto updateDto = new ComplaintUpdateDto(null, null, null, request.status(), request.comment());
+        ComplaintResponseDto updated = complaintsService.updateComplaint(id, updateDto, "ADMIN", null); // we'll update service soon
         UserProfileDto author = null;
         try {
             if (updated.userId() != null) {
@@ -96,5 +96,5 @@ public class AdminComplaintController {
         return ResponseEntity.ok(new AdminComplaintResponseDto(updated, author));
     }
 
-    public record StatusUpdateRequest(ComplaintStatus status) {}
+    public record StatusUpdateRequest(ComplaintStatus status, String comment) {}
 }

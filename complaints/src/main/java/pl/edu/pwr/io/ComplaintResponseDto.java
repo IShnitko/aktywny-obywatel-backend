@@ -22,12 +22,14 @@ public record ComplaintResponseDto(
         LocalDateTime createdAt,
         @Schema(description = "Data ostatniej aktualizacji", example = "2026-06-14T12:00:00")
         LocalDateTime updatedAt,
-        @Schema(description = "ID użytkownika zgłaszającego", example = "1")
+        @Schema(description = "ID użytkownika")
         Long userId,
-        @Schema(description = "Liczba wyświetleń zgłoszenia", example = "42")
-        Integer viewCount
+        @Schema(description = "Liczba wyświetleń")
+        Integer viewCount,
+        @Schema(description = "Historia zmian statusów")
+        java.util.List<ComplaintHistoryDto> history
 ) {
     public ComplaintResponseDto(Long id, ComplaintStatus status) {
-        this(id, null, null, null, null, status, null, null, null, 0);
+        this(id, null, null, null, null, status, null, null, null, 0, null);
     }
 }

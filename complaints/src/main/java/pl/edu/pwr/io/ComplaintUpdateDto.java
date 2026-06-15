@@ -11,6 +11,8 @@ public record ComplaintUpdateDto(
         @Schema(description = "Kategoria zgłoszenia", example = "drogi")
         String category,
         @Schema(description = "Nowy status zgłoszenia", example = "ARCHIVED")
-        ComplaintStatus status
+        ComplaintStatus status,
+        @Schema(description = "Komentarz (powód zmiany statusu)", example = "Zgłoszenie niezasadne")
+        String comment
 ) {
 }

@@ -18,6 +18,7 @@ import java.util.List;
 public class ComplaintsService {
 
     private final ComplaintRepository repository;
+    private final ComplaintHistoryRepository historyRepository;
     private final ApplicationEventPublisher events;
 
     public ComplaintResponseDto create(ComplaintRequestDto request) {
@@ -33,6 +34,15 @@ public class ComplaintsService {
         complaint.setUserId(request.userId());
 
         Complaint saved = repository.save(complaint);
+
+        ComplaintHistory history = new ComplaintHistory();
+        history.setComplaint(saved);
+        history.setOldStatus(null);
+        history.setNewStatus(saved.getStatus());
+        history.setSource("SYSTEM");
+        history.setComment("Utworzono zgłoszenie");
+        history.setChangerId(request.userId());
+        historyRepository.save(history);
 
         String displayName = saved.getAddress() != null ? saved.getAddress().getDisplayName() : null;
         ComplaintCreatedEvent event = new ComplaintCreatedEvent(
@@ -82,21 +92,46 @@ public class ComplaintsService {
         log.info("Deleted complaint {}", id);
     }
 
-    public ComplaintResponseDto updateComplaint(Long id, ComplaintUpdateDto request) {
+    public ComplaintResponseDto updateComplaint(Long id, ComplaintUpdateDto request, String source, Long changerId) {
         Complaint c = repository.findById(id)
                 .orElseThrow(() -> new BusinessException("Complaint not found", HttpStatus.NOT_FOUND));
         
+        ComplaintStatus oldStatus = c.getStatus();
+
         if (request.title() != null) c.setTitle(request.title());
         if (request.description() != null) c.setDescription(request.description());
         if (request.category() != null) c.setCategory(request.category());
         if (request.status() != null) c.setStatus(request.status());
 
         Complaint saved = repository.save(c);
+
+        if (request.status() != null && oldStatus != saved.getStatus()) {
+            ComplaintHistory history = new ComplaintHistory();
+            history.setComplaint(saved);
+            history.setOldStatus(oldStatus);
+            history.setNewStatus(saved.getStatus());
+            history.setSource(source);
+            history.setComment(request.comment());
+            history.setChangerId(changerId);
+            historyRepository.save(history);
+        }
+
         log.info("Updated complaint {}", saved.getId());
         return mapToDto(saved);
     }
 
     private ComplaintResponseDto mapToDto(Complaint complaint) {
+        List<ComplaintHistoryDto> historyList = historyRepository.findByComplaintIdOrderByCreatedAtDesc(complaint.getId())
+                .stream()
+                .map(h -> new ComplaintHistoryDto(
+                        h.getOldStatus(),
+                        h.getNewStatus(),
+                        h.getSource(),
+                        h.getComment(),
+                        h.getCreatedAt()
+                ))
+                .toList();
+
         return new ComplaintResponseDto(
                 complaint.getId(),
                 complaint.getTitle(),
@@ -107,7 +142,8 @@ public class ComplaintsService {
                 complaint.getCreatedAt(),
                 complaint.getUpdatedAt(),
                 complaint.getUserId(),
-                complaint.getViewCount()
+                complaint.getViewCount(),
+                historyList
         );
     }
 
