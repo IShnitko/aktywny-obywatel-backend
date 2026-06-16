@@ -65,7 +65,10 @@ public class AdminComplaintController {
             @PathVariable Long id, 
             @RequestBody ComplaintUpdateDto request) {
         
-        ComplaintResponseDto updated = complaintsService.updateComplaint(id, request, "ADMIN", null);
+        org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        String adminEmail = (auth != null && auth.getName() != null) ? auth.getName() : "ADMIN";
+        
+        ComplaintResponseDto updated = complaintsService.updateComplaint(id, request, adminEmail, null);
         UserProfileDto author = null;
         try {
             if (updated.userId() != null) {
@@ -83,8 +86,11 @@ public class AdminComplaintController {
             @PathVariable Long id, 
             @RequestBody StatusUpdateRequest request) {
         
+        org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        String adminEmail = (auth != null && auth.getName() != null) ? auth.getName() : "ADMIN";
+        
         ComplaintUpdateDto updateDto = new ComplaintUpdateDto(null, null, null, request.status(), request.comment());
-        ComplaintResponseDto updated = complaintsService.updateComplaint(id, updateDto, "ADMIN", null); // we'll update service soon
+        ComplaintResponseDto updated = complaintsService.updateComplaint(id, updateDto, adminEmail, null); // we'll update service soon
         UserProfileDto author = null;
         try {
             if (updated.userId() != null) {
