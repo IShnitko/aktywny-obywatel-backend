@@ -23,6 +23,9 @@ class ComplaintsServiceTest {
     private ComplaintRepository complaintRepository;
 
     @Mock
+    private ComplaintHistoryRepository historyRepository;
+
+    @Mock
     private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
@@ -44,6 +47,7 @@ class ComplaintsServiceTest {
                 51.1079, 17.0385, 12345L,
                 "Main St", "123", "Wroclaw", "50-001", "Poland"
         );
+        when(historyRepository.findByComplaintIdOrderByCreatedAtDesc(anyLong())).thenReturn(java.util.List.of());
     }
 
     @Test
@@ -141,7 +145,6 @@ class ComplaintsServiceTest {
         assertThrows(BusinessException.class, () -> complaintService.getById(999L));
         verify(complaintRepository, times(1)).findById(999L);
     }
-
     @Test
     @DisplayName("Should get all complaints")
     void testGetAllComplaints() {
@@ -160,31 +163,33 @@ class ComplaintsServiceTest {
         complaint2.setCreatedAt(LocalDateTime.now());
         complaint2.setUpdatedAt(LocalDateTime.now());
 
-        when(complaintRepository.findAll()).thenReturn(java.util.List.of(complaint1, complaint2));
+        org.springframework.data.domain.Page<Complaint> page = new org.springframework.data.domain.PageImpl<>(java.util.List.of(complaint1, complaint2));
+        when(complaintRepository.findAll(org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class))).thenReturn(page);
 
         // Act
-        java.util.List<ComplaintResponseDto> responses = complaintService.getAll();
+        PagedResponseDto<ComplaintResponseDto> responses = complaintService.getAll(org.springframework.data.domain.PageRequest.of(0, 20));
 
         // Assert
         assertNotNull(responses);
-        assertEquals(2, responses.size());
-        assertEquals(1L, responses.get(0).id());
-        assertEquals(2L, responses.get(1).id());
-        verify(complaintRepository, times(1)).findAll();
+        assertEquals(2, responses.content().size());
+        assertEquals(1L, responses.content().get(0).id());
+        assertEquals(2L, responses.content().get(1).id());
+        verify(complaintRepository, times(1)).findAll(org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class));
     }
 
     @Test
     @DisplayName("Should return empty list when no complaints exist")
     void testGetAllComplaintsEmpty() {
         // Arrange
-        when(complaintRepository.findAll()).thenReturn(java.util.List.of());
+        org.springframework.data.domain.Page<Complaint> page = new org.springframework.data.domain.PageImpl<>(java.util.List.of());
+        when(complaintRepository.findAll(org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class))).thenReturn(page);
 
         // Act
-        java.util.List<ComplaintResponseDto> responses = complaintService.getAll();
+        PagedResponseDto<ComplaintResponseDto> responses = complaintService.getAll(org.springframework.data.domain.PageRequest.of(0, 20));
 
         // Assert
         assertNotNull(responses);
-        assertTrue(responses.isEmpty());
-        verify(complaintRepository, times(1)).findAll();
+        assertTrue(responses.content().isEmpty());
+        verify(complaintRepository, times(1)).findAll(org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class));
     }
 }

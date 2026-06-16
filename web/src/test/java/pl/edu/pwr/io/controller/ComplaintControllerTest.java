@@ -65,7 +65,8 @@ class ComplaintControllerTest {
                 java.time.LocalDateTime.now(),
                 java.time.LocalDateTime.now(),
                 1L,
-                0
+                0,
+                java.util.Collections.emptyList()
         );
 
         fileDto = new FileAttachmentDto(
@@ -117,16 +118,20 @@ class ComplaintControllerTest {
     void testGetAllComplaints() throws Exception {
         // Arrange
         List<ComplaintResponseDto> complaints = List.of(complaintDto);
-        when(complaintService.getAll()).thenReturn(complaints);
+        pl.edu.pwr.io.PagedResponseDto<ComplaintResponseDto> paged = new pl.edu.pwr.io.PagedResponseDto<>(complaints, 0, 20, 1, 1);
+        when(complaintService.getAll(org.mockito.ArgumentMatchers.any())).thenReturn(paged);
 
         // Act & Assert
-        mockMvc.perform(get("/api/complaints"))
+        mockMvc.perform(get("/api/complaints")
+                .param("page", "0")
+                .param("size", "20"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$[0].id").value(1L))
-                .andExpect(jsonPath("$[0].title").value("Test Complaint"));
+                .andExpect(jsonPath("$.content[0].id").value(1L))
+                .andExpect(jsonPath("$.content[0].title").value("Test Complaint"))
+                .andExpect(jsonPath("$.pageNumber").value(0))
+                .andExpect(jsonPath("$.pageSize").value(20));
 
-        verify(complaintService, times(1)).getAll();
+        verify(complaintService, times(1)).getAll(org.mockito.ArgumentMatchers.any());
     }
 
     @Test

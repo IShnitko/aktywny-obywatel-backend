@@ -10,6 +10,8 @@ import pl.edu.pwr.io.common.BusinessException;
 import pl.edu.pwr.io.events.ComplaintCreatedEvent;
 
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 @RequiredArgsConstructor
@@ -53,7 +55,7 @@ public class ComplaintsService {
         events.publishEvent(event);
         log.info("Published: {}", event);
 
-        ComplaintResponseDto complaintResponseDto = mapToDto(saved);
+        ComplaintResponseDto complaintResponseDto = mapToDto(saved, true);
         log.info("Response: {}", complaintResponseDto);
         return complaintResponseDto;
     }
@@ -65,7 +67,7 @@ public class ComplaintsService {
                     log.error("Complaint not found with id: {}", id);
                     return new BusinessException("Complaint not found", HttpStatus.NOT_FOUND);
                 });
-        return mapToDto(c);
+        return mapToDto(c, true);
     }
 
     public void incrementViewCount(Long id) {
@@ -75,10 +77,22 @@ public class ComplaintsService {
         repository.save(c);
     }
 
-    public List<ComplaintResponseDto> getAll() {
-        return repository.findAll()
+    public PagedResponseDto<ComplaintResponseDto> getAll(Pageable pageable) {
+        Page<Complaint> page = repository.findAll(pageable);
+        List<ComplaintResponseDto> dtoList = page.stream().map(c -> mapToDto(c, false)).toList();
+        return new PagedResponseDto<>(dtoList, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    public PagedResponseDto<ComplaintResponseDto> getMyReports(Long userId, Pageable pageable) {
+        Page<Complaint> page = repository.findByUserId(userId, pageable);
+        List<ComplaintResponseDto> dtoList = page.stream().map(c -> mapToDto(c, false)).toList();
+        return new PagedResponseDto<>(dtoList, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
+    }
+
+    public List<ComplaintResponseDto> getMapReports(Double minLat, Double maxLat, Double minLng, Double maxLng) {
+        return repository.findByAddressLatitudeBetweenAndAddressLongitudeBetween(minLat, maxLat, minLng, maxLng)
                 .stream()
-                .map(this::mapToDto)
+                .map(c -> mapToDto(c, false))
                 .toList();
     }
 
@@ -117,20 +131,24 @@ public class ComplaintsService {
         }
 
         log.info("Updated complaint {}", saved.getId());
-        return mapToDto(saved);
+        return mapToDto(saved, true);
     }
 
-    private ComplaintResponseDto mapToDto(Complaint complaint) {
-        List<ComplaintHistoryDto> historyList = historyRepository.findByComplaintIdOrderByCreatedAtDesc(complaint.getId())
-                .stream()
-                .map(h -> new ComplaintHistoryDto(
-                        h.getOldStatus(),
-                        h.getNewStatus(),
-                        h.getSource(),
-                        h.getComment(),
-                        h.getCreatedAt()
-                ))
-                .toList();
+    private ComplaintResponseDto mapToDto(Complaint complaint, boolean includeHistory) {
+        List<ComplaintHistoryDto> historyList = java.util.List.of();
+        
+        if (includeHistory) {
+            historyList = historyRepository.findByComplaintIdOrderByCreatedAtDesc(complaint.getId())
+                    .stream()
+                    .map(h -> new ComplaintHistoryDto(
+                            h.getOldStatus(),
+                            h.getNewStatus(),
+                            h.getSource(),
+                            h.getComment(),
+                            h.getCreatedAt()
+                    ))
+                    .toList();
+        }
 
         return new ComplaintResponseDto(
                 complaint.getId(),

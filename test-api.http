@@ -1,0 +1,127 @@
+### 1. Register User
+# The response will contain the verificationToken and userId, 
+# which are automatically saved into variables for the next steps!
+POST http://localhost:8080/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "tester@example.com",
+  "phoneNumber": "+48123456789",
+  "password": "password123",
+  "firstName": "Test",
+  "lastName": "User"
+}
+
+> {%
+    // Automatically save token and userId from response for next requests
+    client.global.set("verify_token", response.body.verificationToken);
+    client.global.set("user_id", response.body.userId);
+%}
+
+###
+
+### 2. Verify Account
+POST http://localhost:8080/api/auth/verify?token={{verify_token}}
+
+#Invoke-RestMethod -Method Post -Uri "http://localhost:8080/api/auth/verify?token=517ff98e-fcb9-4c5f-bf58-754fc37db422"
+###
+
+### 3. Login
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "tester@example.com",
+  "password": "password123"
+}
+
+> {%
+    // Automatically save the JWT token
+    client.global.set("auth_token", response.body.token);
+%}
+
+###
+
+### 4. Create Complaint
+POST http://localhost:8080/api/complaints
+Authorization: Bearer {{auth_token}}
+Content-Type: application/json
+
+{
+  "title": "Huge Pothole on Main St",
+  "category": "road",
+  "description": "A very dangerous pothole that needs immediate attention.",
+  "userId": {{user_id}},
+  "address": {
+    "displayName": "Main St 123, Wrocław, Poland",
+    "latitude": 51.107883,
+    "longitude": 17.038538,
+    "osmPlaceId": 123456789,
+    "street": "Main St",
+    "houseNumber": "123",
+    "city": "Wrocław",
+    "postalCode": "50-001",
+    "country": "Poland"
+  }
+}
+
+> {%
+    // Automatically save the ID of the created complaint
+    client.global.set("complaint_id", response.body.id);
+%}
+
+###
+POST http://localhost:8080/api/complaints
+Authorization: Bearer {{auth_token}}
+Content-Type: application/json
+
+{
+  "title": "Inne zgłoszenie w kategorii: Komunikacja miejska",
+  "category": "road",
+  "description": "dsdopsakpodk",
+  "userId": 1,
+  "address": {
+    "displayName": "Main St 123, Wrocław, Poland",
+    "latitude": 51.107883,
+    "longitude": 17.038538,
+    "osmPlaceId": 123456789,
+    "street": "Main St",
+    "houseNumber": "123",
+    "city": "Wrocław",
+    "postalCode": "50-001",
+    "country": "Poland"
+  }
+}
+> {%
+    // Automatically save the ID of the created complaint
+    client.global.set("complaint_id", response.body.id);
+%}
+### 5. Get All Complaints
+GET http://localhost:8080/api/complaints
+Authorization: Bearer {{auth_token}}
+
+###
+
+### 6. Get Complaint by ID
+GET http://localhost:8080/api/complaints/{{complaint_id}}
+Authorization: Bearer {{auth_token}}
+
+###
+
+### 7. Upload Attachment to Complaint
+POST http://localhost:8080/api/complaints/{{complaint_id}}/attachments
+Authorization: Bearer {{auth_token}}
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="Снимок экрана 2026-06-09 192127.png"
+Content-Type: image/png
+
+< ./Снимок экрана 2026-06-09 192127.png
+--WebAppBoundary--
+
+###
+
+### 8. Get Complaint Attachments
+GET http://localhost:8080/api/complaints/{{complaint_id}}/attachments
+Authorization: Bearer {{auth_token}}

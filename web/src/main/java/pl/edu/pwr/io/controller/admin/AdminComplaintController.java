@@ -13,6 +13,9 @@ import pl.edu.pwr.io.ComplaintUpdateDto;
 import pl.edu.pwr.io.ComplaintsService;
 import pl.edu.pwr.io.UserProfileDto;
 import pl.edu.pwr.io.FileUploadService;
+import pl.edu.pwr.io.PagedResponseDto;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -30,20 +33,37 @@ public class AdminComplaintController {
 
     @GetMapping
     @Operation(summary = "Pobranie wszystkich zgłoszeń z danymi autorów")
-    public ResponseEntity<List<AdminComplaintResponseDto>> getAll() {
-        List<AdminComplaintResponseDto> result = complaintsService.getAll().stream().map(complaint -> {
+    public ResponseEntity<PagedResponseDto<AdminComplaintResponseDto>> getAll(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        PagedResponseDto<ComplaintResponseDto> paged = complaintsService.getAll(PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+        List<AdminComplaintResponseDto> result = paged.content().stream().map(complaint -> {
             UserProfileDto author = null;
             try {
                 if (complaint.userId() != null) {
                     author = authService.getUserProfileById(complaint.userId());
                 }
             } catch (Exception e) {
-                // author might be deleted or not found
             }
             return new AdminComplaintResponseDto(complaint, author);
         }).collect(Collectors.toList());
 
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(new PagedResponseDto<>(result, paged.pageNumber(), paged.pageSize(), paged.totalElements(), paged.totalPages()));
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Pobranie zgłoszenia po ID z danymi autora")
+    public ResponseEntity<AdminComplaintResponseDto> getById(@PathVariable Long id) {
+        ComplaintResponseDto complaint = complaintsService.getById(id);
+        UserProfileDto author = null;
+        try {
+            if (complaint.userId() != null) {
+                author = authService.getUserProfileById(complaint.userId());
+            }
+        } catch (Exception e) {
+        }
+        return ResponseEntity.ok(new AdminComplaintResponseDto(complaint, author));
     }
 
     @DeleteMapping("/{id}")

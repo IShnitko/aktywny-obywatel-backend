@@ -13,6 +13,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import pl.edu.pwr.io.*;
 
 import jakarta.validation.Valid;
@@ -49,27 +51,49 @@ public class ComplaintController {
     @GetMapping("/{id}")
     @Operation(
             summary = "Pobranie zgłoszenia po ID",
-            description = "Zwraca szczegóły zgłoszenia na podstawie jego identyfikatora",
-            responses = {
-                    @ApiResponse(responseCode = "200", description = "Zgłoszenie znalezione"),
-                    @ApiResponse(responseCode = "404", description = "Zgłoszenie nie istnieje")
-            }
+            description = "Zwraca szczegóły zgłoszenia na podstawie jego identyfikatora"
     )
-    public ResponseEntity<ComplaintResponseDto> getById(
-            @Parameter(description = "ID zgłoszenia", example = "1")
-            @PathVariable Long id) {
-
+    public ResponseEntity<ComplaintResponseDto> getById(@PathVariable Long id) {
         return ResponseEntity.ok(complaintService.getById(id));
+    }
+
+    @GetMapping("/my")
+    @Operation(
+            summary = "Pobranie własnych zgłoszeń użytkownika",
+            description = "Zwraca zgłoszenia zalogowanego użytkownika"
+    )
+    public ResponseEntity<PagedResponseDto<ComplaintResponseDto>> getMyReports(
+            @RequestParam Long userId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return ResponseEntity.ok(complaintService.getMyReports(userId, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))));
     }
 
     @GetMapping
     @Operation(
-            summary = "Pobranie wszystkich zgłoszeń",
+            summary = "Pobranie stronicowanych zgłoszeń",
             description = "Zwraca listę wszystkich zgłoszeń w systemie"
     )
-    public ResponseEntity<List<ComplaintResponseDto>> getAll() {
+    public ResponseEntity<PagedResponseDto<ComplaintResponseDto>> getAll(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return ResponseEntity.ok(complaintService.getAll(PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))));
+    }
 
-        return ResponseEntity.ok(complaintService.getAll());
+    @GetMapping("/map")
+    @Operation(
+            summary = "Pobranie zgłoszeń dla widoku mapy (Bounding Box)",
+            description = "Zwraca zgłoszenia w danym obszarze"
+    )
+    public ResponseEntity<List<ComplaintResponseDto>> getMapReports(
+            @RequestParam Double minLat,
+            @RequestParam Double maxLat,
+            @RequestParam Double minLng,
+            @RequestParam Double maxLng
+    ) {
+        return ResponseEntity.ok(complaintService.getMapReports(minLat, maxLat, minLng, maxLng));
     }
 
     @PostMapping("/{id}/views")
