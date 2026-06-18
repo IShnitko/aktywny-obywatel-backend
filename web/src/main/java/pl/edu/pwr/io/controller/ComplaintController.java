@@ -30,6 +30,13 @@ public class ComplaintController {
 
     private final ComplaintsService complaintService;
     private final FileUploadService fileUploadService;
+    private final CategoryService categoryService;
+
+    @GetMapping("/categories")
+    @Operation(summary = "Lista kategorii zgłoszeń wraz z tematami i mailami")
+    public ResponseEntity<List<CategoryDto>> getCategories() {
+        return ResponseEntity.ok(categoryService.getAll());
+    }
 
     @PostMapping
     @Operation(

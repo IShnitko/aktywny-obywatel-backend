@@ -5,36 +5,41 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Service;
 import pl.edu.pwr.io.events.ComplaintRoutedEvent;
+import pl.edu.pwr.io.events.ComplaintStatusChangedEvent;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class NotificationsService {
 
+    private final EmailSender emailSender;
+
     @ApplicationModuleListener
     public void onComplaintRouted(ComplaintRoutedEvent event) {
-        log.info("Notifications: Sending notification for complaint #{} to department: {} ({})",
+        log.info("Notifications: zgłoszenie #{} skierowane do {} ({})",
                 event.complaintId(), event.departmentName(), event.departmentEmail());
-        
-        try {
-            sendEmail(event.departmentEmail(), event.departmentName(), event.complaintId());
-            log.info("Notifications: Email sent successfully to {}", event.departmentEmail());
-        } catch (Exception e) {
-            log.error("Notifications: Failed to send email to {}: {}", event.departmentEmail(), e.getMessage());
-        }
+
+        String subject = "Nowe zgłoszenie #" + event.complaintId();
+        String body = String.format(
+                "Do działu '%s' wpłynęło nowe zgłoszenie #%d. Prosimy o jego obsługę.",
+                event.departmentName(), event.complaintId());
+
+        emailSender.send(event.departmentEmail(), subject, body);
     }
 
-    private void sendEmail(String email, String departmentName, Long complaintId) {
-        // TODO: Implement actual email sending via SendGrid
-        // This is a placeholder implementation
-        log.info("Notifications: Would send email to {} about complaint #{}", email, complaintId);
-        
-        // Example using SendGrid (when configured):
-        // String subject = "New complaint #" + complaintId + " routed to your department";
-        // String content = "A new complaint has been routed to " + departmentName + 
-        //                  "\nComplaint ID: " + complaintId +
-        //                  "\nPlease review and take appropriate action.";
-        // Send via SendGrid
+    @ApplicationModuleListener
+    public void onStatusChanged(ComplaintStatusChangedEvent event) {
+        log.info("Notifications: status zgłoszenia #{} zmieniony na {} przez {}",
+                event.complaintId(), event.newStatus(), event.departmentCode());
+
+        String subject = "Aktualizacja zgłoszenia #" + event.complaintId();
+        StringBuilder body = new StringBuilder(String.format(
+                "Status zgłoszenia #%d został zmieniony na '%s'.",
+                event.complaintId(), event.newStatus()));
+        if (event.comment() != null && !event.comment().isBlank()) {
+            body.append(" Komentarz: ").append(event.comment());
+        }
+
+        emailSender.send(event.departmentEmail(), subject, body.toString());
     }
 }
-

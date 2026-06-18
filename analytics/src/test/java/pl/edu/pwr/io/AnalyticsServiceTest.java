@@ -75,7 +75,7 @@ class AnalyticsServiceTest {
     @DisplayName("Should increment total routed on complaint routed")
     void testOnComplaintRouted() {
         // Arrange
-        ComplaintRoutedEvent event = new ComplaintRoutedEvent(1L, "Dział Dróg", "drogi@gmina.pl");
+        ComplaintRoutedEvent event = new ComplaintRoutedEvent(1L, "Dział Dróg", "drogi@gmina.pl", "ROADS");
         
         AnalyticsStat stat1 = AnalyticsStat.init("road");
         stat1.setId(1L);

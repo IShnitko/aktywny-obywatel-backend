@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.edu.pwr.io.common.BusinessException;
 import pl.edu.pwr.io.events.ComplaintCreatedEvent;
+import pl.edu.pwr.io.events.ComplaintStatusChangedEvent;
 
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -131,6 +132,55 @@ public class ComplaintsService {
         }
 
         log.info("Updated complaint {}", saved.getId());
+        return mapToDto(saved, true);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ComplaintResponseDto> getByIds(List<Long> ids, ComplaintStatus statusFilter) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return repository.findAllById(ids).stream()
+                .filter(c -> statusFilter == null || c.getStatus() == statusFilter)
+                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
+                .map(c -> mapToDto(c, false))
+                .toList();
+    }
+
+    public ComplaintResponseDto changeStatusByDepartment(
+            Long complaintId, ComplaintStatus newStatus, String departmentCode,
+            String departmentEmail, String comment) {
+
+        if (newStatus == null) {
+            throw new BusinessException("Status is required", HttpStatus.BAD_REQUEST);
+        }
+
+        Complaint c = repository.findById(complaintId)
+                .orElseThrow(() -> new BusinessException("Complaint not found", HttpStatus.NOT_FOUND));
+
+        ComplaintStatus oldStatus = c.getStatus();
+        c.setStatus(newStatus);
+        Complaint saved = repository.save(c);
+
+        if (oldStatus != newStatus) {
+            ComplaintHistory history = new ComplaintHistory();
+            history.setComplaint(saved);
+            history.setOldStatus(oldStatus);
+            history.setNewStatus(newStatus);
+            history.setSource("DEPARTMENT:" + departmentCode);
+            history.setComment(comment);
+            historyRepository.save(history);
+        }
+
+        events.publishEvent(new ComplaintStatusChangedEvent(
+                saved.getId(),
+                newStatus.name(),
+                departmentCode,
+                departmentEmail,
+                comment
+        ));
+        log.info("Complaint #{} status changed to {} by department {}", complaintId, newStatus, departmentCode);
+
         return mapToDto(saved, true);
     }
 

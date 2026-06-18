@@ -20,6 +20,15 @@ class RoutingServiceTest {
     private RouteDecisionRepository routeDecisionRepository;
 
     @Mock
+    private RoutingRuleRepository routingRuleRepository;
+
+    @Mock
+    private DepartmentRepository departmentRepository;
+
+    @Mock
+    private DepartmentPushClient pushClient;
+
+    @Mock
     private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
@@ -30,6 +39,13 @@ class RoutingServiceTest {
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
+        // Brak skonfigurowanych regul -> RoutingService uzywa fallbacku
+        org.mockito.Mockito.lenient()
+                .when(routingRuleRepository.findByCategory(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(java.util.Optional.empty());
+        org.mockito.Mockito.lenient()
+                .when(departmentRepository.findByName(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(java.util.Optional.empty());
     }
 
     @Test

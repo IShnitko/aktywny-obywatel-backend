@@ -1,5 +1,5 @@
 package pl.edu.pwr.io;
 
 public enum ComplaintStatus {
-    NEW, ROUTED, NOTIFIED, RESOLVED, ARCHIVED
+    NEW, ROUTED, IN_PROGRESS, RESOLVED, ARCHIVED
 }

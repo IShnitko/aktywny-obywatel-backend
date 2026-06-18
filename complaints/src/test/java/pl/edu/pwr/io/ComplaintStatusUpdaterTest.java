@@ -35,7 +35,7 @@ class ComplaintStatusUpdaterTest {
         complaint.setTitle("Test");
         complaint.setStatus(ComplaintStatus.NEW);
 
-        event = new ComplaintRoutedEvent(1L, "Dział Dróg", "drogi@gmina.pl");
+        event = new ComplaintRoutedEvent(1L, "Dział Dróg", "drogi@gmina.pl", "ROADS");
     }
 
     @Test
@@ -59,7 +59,7 @@ class ComplaintStatusUpdaterTest {
     void testOnComplaintRoutedNotFound() {
         // Arrange
         when(complaintRepository.findById(999L)).thenReturn(Optional.empty());
-        ComplaintRoutedEvent notFoundEvent = new ComplaintRoutedEvent(999L, "Dept", "email@test.pl");
+        ComplaintRoutedEvent notFoundEvent = new ComplaintRoutedEvent(999L, "Dept", "email@test.pl", "GENERAL");
 
         // Act
         complaintStatusUpdater.onComplaintRouted(notFoundEvent);

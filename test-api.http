@@ -125,3 +125,111 @@ Content-Type: image/png
 ### 8. Get Complaint Attachments
 GET http://localhost:8080/api/complaints/{{complaint_id}}/attachments
 Authorization: Bearer {{auth_token}}
+
+### ============================================================
+### ROUTING / PANEL URZĘDU (wymaga tokenu ADMIN w {{admin_token}})
+### ============================================================
+
+### R1. Zgłoszenia skierowane do urzędu ROADS
+GET http://localhost:8080/api/admin/routing/departments/ROADS/complaints
+Authorization: Bearer {{admin_token}}
+
+###
+
+### R2. Tylko zgłoszenia o statusie ROUTED dla ROADS
+GET http://localhost:8080/api/admin/routing/departments/ROADS/complaints?status=ROUTED
+Authorization: Bearer {{admin_token}}
+
+###
+
+### R3. Urząd potwierdza / zmienia status zgłoszenia (np. RESOLVED)
+PATCH http://localhost:8080/api/admin/routing/complaints/1/status
+Authorization: Bearer {{admin_token}}
+Content-Type: application/json
+
+{
+  "status": "RESOLVED",
+  "comment": "Naprawiono - dziura zalana"
+}
+
+###
+
+### ============================================================
+### WYDZIAŁY I ROUTING - KONFIGURACJA (token ADMIN w {{admin_token}})
+### ============================================================
+
+### D1. Lista wydziałów
+GET http://localhost:8080/api/admin/departments
+Authorization: Bearer {{admin_token}}
+
+###
+
+### D2. Dodanie wydziału
+POST http://localhost:8080/api/admin/departments
+Authorization: Bearer {{admin_token}}
+Content-Type: application/json
+
+{
+  "name": "Nowy Wydział Testowy",
+  "email": "test@urzad.example.test",
+  "apiUrl": ""
+}
+
+###
+
+### D3. Edycja wydziału (id z listy)
+PUT http://localhost:8080/api/admin/departments/1
+Authorization: Bearer {{admin_token}}
+Content-Type: application/json
+
+{
+  "name": "Zarząd Dróg i Utrzymania Miasta we Wrocławiu",
+  "email": "zgloszenia@zdium.example.test",
+  "apiUrl": ""
+}
+
+###
+
+### D4. Usunięcie wydziału
+DELETE http://localhost:8080/api/admin/departments/13
+Authorization: Bearer {{admin_token}}
+
+###
+
+### R-CFG1. Pobranie reguł routingu (kategoria -> wydział)
+GET http://localhost:8080/api/admin/routing
+Authorization: Bearer {{admin_token}}
+
+###
+
+### R-CFG2. Zapis reguł routingu
+PUT http://localhost:8080/api/admin/routing
+Authorization: Bearer {{admin_token}}
+Content-Type: application/json
+
+{
+  "rules": [
+    { "category": "roads", "department": "Zarząd Dróg i Utrzymania Miasta we Wrocławiu", "channel": "email" },
+    { "category": "greenery", "department": "Zarząd Zieleni Miejskiej we Wrocławiu", "channel": "email" }
+  ]
+}
+
+###
+
+### I1. Skrzynka wydziału - zgłoszenia skierowane do wydziału (nazwa w URL)
+GET http://localhost:8080/api/admin/inbox/departments/Zarząd Dróg i Utrzymania Miasta we Wrocławiu/complaints
+Authorization: Bearer {{admin_token}}
+
+###
+
+### I2. Potwierdzenie / zmiana statusu zgłoszenia przez urząd
+PATCH http://localhost:8080/api/admin/inbox/complaints/1/status
+Authorization: Bearer {{admin_token}}
+Content-Type: application/json
+
+{
+  "status": "RESOLVED",
+  "comment": "Zgłoszenie obsłużone"
+}
+
+###

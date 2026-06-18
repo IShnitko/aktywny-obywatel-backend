@@ -28,6 +28,7 @@ public class ComplaintHistory {
     @Column(name = "new_status", nullable = false)
     private ComplaintStatus newStatus;
 
+    @Column(name = "source", length = 255)
     private String source;
     private String comment;
 
