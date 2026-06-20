@@ -34,7 +34,7 @@ class AnalyticsServiceTest {
     @DisplayName("Should increment total complaints on complaint created")
     void testOnComplaintCreated() {
         // Arrange
-        ComplaintCreatedEvent event = new ComplaintCreatedEvent(1L, "road", "Main St 123");
+        ComplaintCreatedEvent event = new ComplaintCreatedEvent(1L, "road", "Main St 123", false);
         AnalyticsStat stat = AnalyticsStat.init("road");
         stat.setId(1L);
 
@@ -54,7 +54,7 @@ class AnalyticsServiceTest {
     @DisplayName("Should create new stat entry if category not found")
     void testOnComplaintCreatedNewCategory() {
         // Arrange
-        ComplaintCreatedEvent event = new ComplaintCreatedEvent(1L, "water", "Address");
+        ComplaintCreatedEvent event = new ComplaintCreatedEvent(1L, "water", "Address", false);
 
         when(analyticsRepository.findByCategory("water")).thenReturn(Optional.empty());
         

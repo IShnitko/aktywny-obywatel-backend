@@ -59,6 +59,7 @@ class ComplaintsServiceTest {
                 testAddressDto,
                 "road",
                 "Large pothole",
+                false,
                 1L
         );
 
@@ -97,7 +98,7 @@ class ComplaintsServiceTest {
     void testCreateComplaintWithoutAddress() {
         // Arrange
         ComplaintRequestDto request = new ComplaintRequestDto(
-                "Broken road", null, "road", "Large pothole", 1L
+                "Broken road", null, "road", "Large pothole", false, 1L
         );
 
         // Act & Assert

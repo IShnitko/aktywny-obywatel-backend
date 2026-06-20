@@ -52,6 +52,7 @@ class ComplaintControllerTest {
                 testAddress,
                 "road",
                 "Test description",
+                false,
                 1L
         );
 
@@ -66,6 +67,7 @@ class ComplaintControllerTest {
                 java.time.LocalDateTime.now(),
                 1L,
                 0,
+                false,
                 java.util.Collections.emptyList()
         );
 

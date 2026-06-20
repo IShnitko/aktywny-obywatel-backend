@@ -25,6 +25,9 @@ public class Complaint {
     private String category;
     private String description;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean urgent = false;
+
     @Enumerated(EnumType.STRING)
     private ComplaintStatus status;
 

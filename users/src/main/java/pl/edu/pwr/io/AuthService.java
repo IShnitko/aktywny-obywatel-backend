@@ -40,7 +40,7 @@ public class AuthService {
         String cleanEmail = email.trim().toLowerCase();
         if (!EMAIL_PATTERN.matcher(cleanEmail).matches()) {
             log.warn("Invalid email: {}", email);
-            throw new BusinessException("Invalid email", HttpStatus.BAD_REQUEST);
+            throw new BusinessException("Nieprawidłowy adres email", HttpStatus.BAD_REQUEST);
         }
         return cleanEmail;
     }
@@ -49,7 +49,7 @@ public class AuthService {
         String cleanPhoneNumber = phoneNumber.trim();
         if (!PHONE_PATTERN.matcher(cleanPhoneNumber).matches()) {
             log.warn("Invalid phone number: {}", phoneNumber);
-            throw new BusinessException("Invalid phone number", HttpStatus.BAD_REQUEST);
+            throw new BusinessException("Nieprawidłowy numer telefonu", HttpStatus.BAD_REQUEST);
         }
         return cleanPhoneNumber;
     }
@@ -76,36 +76,36 @@ public class AuthService {
     public RegisterUserResponseDto register(RegisterUserRequestDto request) {
         if (request.email() == null || request.email().isBlank()) {
             log.error("Empty email");
-            throw new BusinessException("Email is required", HttpStatus.BAD_REQUEST);
+            throw new BusinessException("Adres email jest wymagany", HttpStatus.BAD_REQUEST);
         }
         if (request.phoneNumber() == null || request.phoneNumber().isBlank()) {
             log.error("Empty phone number");
-            throw new BusinessException("Phone number is required", HttpStatus.BAD_REQUEST);
+            throw new BusinessException("Numer telefonu jest wymagany", HttpStatus.BAD_REQUEST);
         }
         if (request.password() == null || request.password().isBlank()) {
             log.error("Empty password");
-            throw new BusinessException("Encoded password is required", HttpStatus.BAD_REQUEST);
+            throw new BusinessException("Hasło jest wymagane", HttpStatus.BAD_REQUEST);
         }
         if (request.firstName() == null || request.firstName().isBlank()) {
             log.error("Empty first name");
-            throw new BusinessException("First name is required", HttpStatus.BAD_REQUEST);
+            throw new BusinessException("Imię jest wymagane", HttpStatus.BAD_REQUEST);
         }
         if (request.lastName() == null || request.lastName().isBlank()) {
             log.error("Empty last name");
-            throw new BusinessException("Last name is required", HttpStatus.BAD_REQUEST);
+            throw new BusinessException("Nazwisko jest wymagane", HttpStatus.BAD_REQUEST);
         }
 
         String email = validateEmail(request.email());
         if (userRepository.existsByEmail(email)) {
             log.error("Email already exists: {}", request.email());
-            throw new BusinessException("Email already registered", HttpStatus.CONFLICT);
+            throw new BusinessException("Ten adres email jest już zajęty", HttpStatus.CONFLICT);
         }
 
         String phoneNumber = validatePhoneNumber(request.phoneNumber());
         String phoneHash = hashNumber(phoneNumber);
         if (userRepository.existsByPhoneNumberHash(phoneHash)) {
             log.error("Phone number already exists: {}", phoneNumber);
-            throw new BusinessException("Phone number already registered", HttpStatus.CONFLICT);
+            throw new BusinessException("Ten numer telefonu jest już zajęty", HttpStatus.CONFLICT);
         }
 
         String encodedPassword = passwordEncoder.encode(request.password());

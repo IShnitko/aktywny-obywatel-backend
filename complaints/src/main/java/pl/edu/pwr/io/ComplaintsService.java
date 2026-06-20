@@ -34,6 +34,7 @@ public class ComplaintsService {
         complaint.setAddress(convertAddressDto(request.address()));
         complaint.setCategory(request.category());
         complaint.setDescription(request.description());
+        complaint.setUrgent(Boolean.TRUE.equals(request.urgent()));
         complaint.setUserId(request.userId());
 
         Complaint saved = repository.save(complaint);
@@ -51,7 +52,8 @@ public class ComplaintsService {
         ComplaintCreatedEvent event = new ComplaintCreatedEvent(
                 saved.getId(),
                 saved.getCategory(),
-                displayName
+                displayName,
+                saved.isUrgent()
         );
         events.publishEvent(event);
         log.info("Published: {}", event);
@@ -135,6 +137,10 @@ public class ComplaintsService {
         return mapToDto(saved, true);
     }
 
+    /**
+     * Zgłoszenia o podanych ID (widok urzędu — lista zgłoszeń skierowanych do działu).
+     * Opcjonalnie filtruje po statusie.
+     */
     @Transactional(readOnly = true)
     public List<ComplaintResponseDto> getByIds(List<Long> ids, ComplaintStatus statusFilter) {
         if (ids == null || ids.isEmpty()) {
@@ -147,6 +153,10 @@ public class ComplaintsService {
                 .toList();
     }
 
+    /**
+     * Zmiana statusu zgłoszenia przez urząd (potwierdzenie/rozwiązanie).
+     * Zapisuje wpis w historii ze źródłem działu i publikuje zdarzenie dla notyfikacji.
+     */
     public ComplaintResponseDto changeStatusByDepartment(
             Long complaintId, ComplaintStatus newStatus, String departmentCode,
             String departmentEmail, String comment) {
@@ -211,6 +221,7 @@ public class ComplaintsService {
                 complaint.getUpdatedAt(),
                 complaint.getUserId(),
                 complaint.getViewCount(),
+                complaint.isUrgent(),
                 historyList
         );
     }

@@ -24,6 +24,11 @@ public class RoutingService {
     private final DepartmentPushClient pushClient;
     private final ApplicationEventPublisher events;
 
+    /**
+     * Reaguje na utworzenie zgłoszenia: na podstawie skonfigurowanej reguły routingu
+     * znajduje wydział, zapisuje decyzję i publikuje zdarzenie o skierowaniu.
+     * Gdy brak reguły/wydziału - używa wartości domyślnych (fallback).
+     */
     @ApplicationModuleListener
     public void onComplaintCreated(ComplaintCreatedEvent event) {
         log.info("Routing complaint #{} (kategoria: {})", event.complaintId(), event.category());
@@ -46,6 +51,7 @@ public class RoutingService {
             log.warn("Brak reguły routingu dla kategorii '{}' - kieruję do domyślnego urzędu", event.category());
         }
 
+        // departmentCode = nazwa wydziału (nazwa jest unikalna)
         String deptCode = deptName;
 
         RouteDecision decision = new RouteDecision();
@@ -56,15 +62,18 @@ public class RoutingService {
         decision.setDecidedAt(LocalDateTime.now());
         repository.save(decision);
 
+        // PUSH: jeśli wydział ma skonfigurowany apiUrl, wysyłamy zgłoszenie do jego systemu
         if (deptApiUrl != null && !deptApiUrl.isBlank()) {
             java.util.Map<String, Object> payload = new java.util.HashMap<>();
             payload.put("complaintId", event.complaintId());
             payload.put("category", event.category());
             payload.put("address", event.address());
             payload.put("department", deptName);
+            payload.put("urgent", event.urgent());
             pushClient.push(deptApiUrl, payload);
         }
 
+        // Kolejność pól rekordu: (complaintId, departmentName, departmentEmail, departmentCode)
         ComplaintRoutedEvent routed = new ComplaintRoutedEvent(
                 event.complaintId(),
                 deptName,
@@ -75,6 +84,7 @@ public class RoutingService {
         log.info("Published: {}", routed);
     }
 
+    /** Lista ID zgłoszeń skierowanych do danego urzędu (po nazwie/kodzie wydziału). */
     @Transactional(readOnly = true)
     public List<Long> getComplaintIdsForDepartment(String departmentCode) {
         return repository.findByDepartmentCode(departmentCode)
@@ -83,11 +93,13 @@ public class RoutingService {
                 .toList();
     }
 
+    /** Decyzja routingu dla danego zgłoszenia (np. żeby poznać urząd). */
     @Transactional(readOnly = true)
     public RouteDecision getDecisionForComplaint(Long complaintId) {
         return repository.findByComplaintId(complaintId).orElse(null);
     }
 
+    /** Czy dane zgłoszenie należy do urzędu o podanym kodzie. */
     @Transactional(readOnly = true)
     public boolean belongsToDepartment(Long complaintId, String departmentCode) {
         return repository.findByComplaintId(complaintId)
