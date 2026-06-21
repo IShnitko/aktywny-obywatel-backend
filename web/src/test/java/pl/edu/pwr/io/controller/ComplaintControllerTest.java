@@ -22,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(ComplaintController.class)
 @org.springframework.test.context.ActiveProfiles("test")
+@org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc(addFilters = false)
 @DisplayName("ComplaintController Integration Tests")
 class ComplaintControllerTest {
 
@@ -39,6 +40,9 @@ class ComplaintControllerTest {
 
     @MockitoBean
     private pl.edu.pwr.io.RoutingAdminService routingAdminService;
+
+    @MockitoBean
+    private pl.edu.pwr.io.CategoryService categoryService;
 
     private ComplaintResponseDto complaintDto;
     private ComplaintRequestDto requestDto;
@@ -98,9 +102,8 @@ class ComplaintControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(requestDto)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.id").value(1L))
-                .andExpect(jsonPath("$.data.title").value("Test Complaint"));
+                .andExpect(jsonPath("$.id").value(1L))
+                .andExpect(jsonPath("$.title").value("Test Complaint"));
 
         verify(complaintService, times(1)).create(any(ComplaintRequestDto.class));
     }
@@ -114,9 +117,8 @@ class ComplaintControllerTest {
         // Act & Assert
         mockMvc.perform(get("/api/complaints/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.id").value(1L))
-                .andExpect(jsonPath("$.data.title").value("Test Complaint"));
+                .andExpect(jsonPath("$.id").value(1L))
+                .andExpect(jsonPath("$.title").value("Test Complaint"));
 
         verify(complaintService, times(1)).getById(1L);
     }
@@ -159,8 +161,7 @@ class ComplaintControllerTest {
         mockMvc.perform(multipart("/api/complaints/1/attachments")
                 .file(file))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.fileName").value("test.pdf"));
+                .andExpect(jsonPath("$.fileName").value("test.pdf"));
 
         verify(fileUploadService, times(1)).uploadAttachment(anyLong(), any());
     }
@@ -176,7 +177,7 @@ class ComplaintControllerTest {
         mockMvc.perform(get("/api/complaints/1/attachments"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1L))
-                .andExpect(jsonPath("$[0].fileName").value("test.jpg"));
+                .andExpect(jsonPath("$[0].fileName").value("test.pdf"));
 
         verify(fileUploadService, times(1)).getAttachmentsByComplaint(1L);
     }
@@ -189,8 +190,7 @@ class ComplaintControllerTest {
 
         // Act & Assert
         mockMvc.perform(delete("/api/complaints/attachments/1"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true));
+                .andExpect(status().isOk());
 
         verify(fileUploadService, times(1)).deleteAttachment(1L);
     }

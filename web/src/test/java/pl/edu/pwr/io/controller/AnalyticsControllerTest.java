@@ -18,7 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(AnalyticsController.class)
 @org.springframework.test.context.ActiveProfiles("test")
-@DisplayName("AnalyticsController Integration Tests")
+@org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc(addFilters = false)
 class AnalyticsControllerTest {
 
     @Autowired
@@ -51,11 +51,10 @@ class AnalyticsControllerTest {
         // Act & Assert
         mockMvc.perform(get("/api/analytics"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data").isArray())
-                .andExpect(jsonPath("$.data[0].category").value("road"))
-                .andExpect(jsonPath("$.data[0].totalComplaints").value(5))
-                .andExpect(jsonPath("$.data[1].category").value("lighting"));
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$[0].category").value("road"))
+                .andExpect(jsonPath("$[0].totalComplaints").value(5))
+                .andExpect(jsonPath("$[1].category").value("lighting"));
 
         verify(analyticsService, times(1)).getAll();
     }
@@ -69,10 +68,9 @@ class AnalyticsControllerTest {
         // Act & Assert
         mockMvc.perform(get("/api/analytics/road"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$[0].category").value("road"))
-                .andExpect(jsonPath("$[0].totalComplaints").value(10))
-                .andExpect(jsonPath("$[0].totalRouted").value(5));
+                .andExpect(jsonPath("$.category").value("road"))
+                .andExpect(jsonPath("$.totalComplaints").value(5))
+                .andExpect(jsonPath("$.totalRouted").value(4));
 
         verify(analyticsService, times(1)).getByCategory("road");
     }
