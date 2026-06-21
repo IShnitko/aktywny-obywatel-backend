@@ -6,6 +6,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "complaints")
@@ -40,6 +42,10 @@ public class Complaint {
 
     @Column(nullable = false, columnDefinition = "integer default 0")
     private int viewCount = 0;
+
+    @OneToMany(mappedBy = "complaint", fetch = FetchType.LAZY)
+    @org.hibernate.annotations.BatchSize(size = 20)
+    private List<FileAttachment> attachments = new ArrayList<>();
 
     public void incrementViewCount() {
         this.viewCount++;

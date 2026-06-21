@@ -69,6 +69,7 @@ class ComplaintControllerTest {
                 null,
                 0,
                 false,
+                null,
                 java.util.Collections.emptyList()
         );
 
@@ -117,12 +118,12 @@ class ComplaintControllerTest {
     }
 
     @Test
-    @DisplayName("Should get all complaints")
+    @DisplayName("Should fetch all complaints")
     void testGetAllComplaints() throws Exception {
         // Arrange
         List<ComplaintResponseDto> complaints = List.of(complaintDto);
         pl.edu.pwr.io.PagedResponseDto<ComplaintResponseDto> paged = new pl.edu.pwr.io.PagedResponseDto<>(complaints, 0, 20, 1, 1);
-        when(complaintService.getAll(org.mockito.ArgumentMatchers.any())).thenReturn(paged);
+        when(complaintService.getAll(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenReturn(paged);
 
         // Act & Assert
         mockMvc.perform(get("/api/complaints")
@@ -134,7 +135,7 @@ class ComplaintControllerTest {
                 .andExpect(jsonPath("$.pageNumber").value(0))
                 .andExpect(jsonPath("$.pageSize").value(20));
 
-        verify(complaintService, times(1)).getAll(org.mockito.ArgumentMatchers.any());
+        verify(complaintService, times(1)).getAll(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test

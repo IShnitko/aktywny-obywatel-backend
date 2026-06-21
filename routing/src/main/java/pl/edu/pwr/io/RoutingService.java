@@ -7,6 +7,8 @@ import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.edu.pwr.io.events.ComplaintCreatedEvent;
+import pl.edu.pwr.io.events.ComplaintManualRouteRequestedEvent;
+import pl.edu.pwr.io.events.ComplaintRouteCancelledEvent;
 import pl.edu.pwr.io.events.ComplaintRoutedEvent;
 
 import java.time.LocalDateTime;
@@ -82,6 +84,71 @@ public class RoutingService {
         );
         events.publishEvent(routed);
         log.info("Published: {}", routed);
+    }
+
+    @ApplicationModuleListener
+    public void onManualRouteRequested(ComplaintManualRouteRequestedEvent event) {
+        log.info("Manual routing complaint #{} to department {}", event.complaintId(), event.departmentName());
+
+        if (event.oldDepartmentName() != null) {
+            var oldDept = departmentRepository.findByName(event.oldDepartmentName()).orElse(null);
+            if (oldDept != null) {
+                if (oldDept.getApiUrl() != null && !oldDept.getApiUrl().isBlank()) {
+                    java.util.Map<String, Object> cancelPayload = new java.util.HashMap<>();
+                    cancelPayload.put("action", "CANCEL");
+                    cancelPayload.put("complaintId", event.complaintId());
+                    pushClient.push(oldDept.getApiUrl(), cancelPayload);
+                    log.info("Sent CANCEL webhook to old department: {}", event.oldDepartmentName());
+                }
+                ComplaintRouteCancelledEvent cancelledEvent = new ComplaintRouteCancelledEvent(
+                        event.complaintId(),
+                        event.oldDepartmentName(),
+                        oldDept.getEmail()
+                );
+                events.publishEvent(cancelledEvent);
+            }
+        }
+
+        if (event.departmentName() == null) {
+            // Re-routing to 'Brak' (None)
+            repository.findByComplaintId(event.complaintId()).ifPresent(repository::delete);
+            return;
+        }
+
+        String deptEmail = null;
+        String deptApiUrl = null;
+        var dept = departmentRepository.findByName(event.departmentName()).orElse(null);
+        if (dept != null) {
+            deptEmail = dept.getEmail();
+            deptApiUrl = dept.getApiUrl();
+        }
+
+        RouteDecision decision = repository.findByComplaintId(event.complaintId()).orElse(new RouteDecision());
+        decision.setComplaintId(event.complaintId());
+        decision.setDepartmentCode(event.departmentName());
+        decision.setDepartmentEmail(deptEmail);
+        decision.setDepartmentName(event.departmentName());
+        decision.setDecidedAt(LocalDateTime.now());
+        repository.save(decision);
+
+        if (deptApiUrl != null && !deptApiUrl.isBlank()) {
+            java.util.Map<String, Object> payload = new java.util.HashMap<>();
+            payload.put("complaintId", event.complaintId());
+            payload.put("category", event.category());
+            payload.put("address", event.addressDisplayName());
+            payload.put("department", event.departmentName());
+            payload.put("urgent", event.urgent());
+            pushClient.push(deptApiUrl, payload);
+        }
+
+        ComplaintRoutedEvent routed = new ComplaintRoutedEvent(
+                event.complaintId(),
+                event.departmentName(),
+                deptEmail,
+                event.departmentName()
+        );
+        events.publishEvent(routed);
+        log.info("Published manual routing event: {}", routed);
     }
 
     /** Lista ID zgłoszeń skierowanych do danego urzędu (po nazwie/kodzie wydziału). */

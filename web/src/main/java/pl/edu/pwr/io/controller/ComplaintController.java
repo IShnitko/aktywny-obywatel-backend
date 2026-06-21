@@ -93,7 +93,7 @@ public class ComplaintController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return ResponseEntity.ok(complaintService.getAll(PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))));
+        return ResponseEntity.ok(complaintService.getAll(null, null, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))));
     }
 
     @GetMapping("/map")

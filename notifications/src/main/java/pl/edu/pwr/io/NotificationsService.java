@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Service;
+import pl.edu.pwr.io.events.ComplaintRouteCancelledEvent;
 import pl.edu.pwr.io.events.ComplaintRoutedEvent;
 import pl.edu.pwr.io.events.ComplaintStatusChangedEvent;
 
@@ -41,5 +42,21 @@ public class NotificationsService {
         }
 
         emailSender.send(event.departmentEmail(), subject, body.toString());
+    }
+
+    @ApplicationModuleListener
+    public void onRouteCancelled(ComplaintRouteCancelledEvent event) {
+        log.info("Notifications: anulowanie przekazania zgłoszenia #{} z {}",
+                event.complaintId(), event.oldDepartmentName());
+
+        if (event.oldDepartmentEmail() != null && !event.oldDepartmentEmail().isBlank()) {
+            String subject = "Anulowanie przekazania zgłoszenia #" + event.complaintId();
+            String body = String.format(
+                    "Informujemy, że zgłoszenie #%d zostało ręcznie przeniesione do innego wydziału " +
+                    "lub cofnięte. Prosimy o zaprzestanie jego obsługi w dziale '%s'.",
+                    event.complaintId(), event.oldDepartmentName());
+
+            emailSender.send(event.oldDepartmentEmail(), subject, body);
+        }
     }
 }

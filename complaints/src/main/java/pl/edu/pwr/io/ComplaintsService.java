@@ -8,8 +8,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.edu.pwr.io.common.BusinessException;
 import pl.edu.pwr.io.events.ComplaintCreatedEvent;
+import pl.edu.pwr.io.events.ComplaintManualRouteRequestedEvent;
 import pl.edu.pwr.io.events.ComplaintStatusChangedEvent;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -32,6 +35,16 @@ public class ComplaintsService {
     public ComplaintResponseDto create(ComplaintRequestDto request) {
         if (request.address() == null) {
             throw new BusinessException("Address is required", HttpStatus.BAD_REQUEST);
+        }
+
+        if (request.userId() != null) {
+            long dailyCount = repository.countByUserIdAndCreatedAtAfter(
+                    request.userId(),
+                    LocalDate.now().atStartOfDay()
+            );
+            if (dailyCount >= 3) {
+                throw new BusinessException("Przekroczono dzienny limit 3 zgłoszeń", HttpStatus.TOO_MANY_REQUESTS);
+            }
         }
 
         Complaint complaint = new Complaint();
@@ -85,8 +98,22 @@ public class ComplaintsService {
         repository.save(c);
     }
 
-    public PagedResponseDto<ComplaintResponseDto> getAll(Pageable pageable) {
-        Page<Complaint> page = repository.findAll(pageable);
+    public PagedResponseDto<ComplaintResponseDto> getAll(ComplaintStatus status, String search, Pageable pageable) {
+        org.springframework.data.jpa.domain.Specification<Complaint> spec = (root, query, cb) -> {
+            java.util.List<jakarta.persistence.criteria.Predicate> predicates = new java.util.ArrayList<>();
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (search != null && !search.trim().isEmpty()) {
+                String pattern = "%" + search.toLowerCase() + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("title")), pattern),
+                        cb.like(cb.lower(root.get("description")), pattern)
+                ));
+            }
+            return cb.and(predicates.toArray(new jakarta.persistence.criteria.Predicate[0]));
+        };
+        Page<Complaint> page = repository.findAll(spec, pageable);
         List<ComplaintResponseDto> dtoList = page.stream().map(c -> mapToDto(c, false)).toList();
         return new PagedResponseDto<>(dtoList, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
@@ -136,6 +163,36 @@ public class ComplaintsService {
             history.setComment(request.comment());
             history.setChangerId(changerId);
             historyRepository.save(history);
+        }
+
+        if (request.department() != null) {
+            String newDept = request.department().trim().isEmpty() ? null : request.department();
+            String oldDept = c.getAssignedDepartment();
+            if ((newDept == null && oldDept != null) || (newDept != null && !newDept.equals(oldDept))) {
+                c.setAssignedDepartment(newDept);
+                saved = repository.save(c);
+
+                ComplaintHistory history = new ComplaintHistory();
+                history.setComplaint(saved);
+                history.setOldStatus(saved.getStatus());
+                history.setNewStatus(saved.getStatus());
+                history.setSource(source);
+                history.setComment("Ręczne przekierowanie zgłoszenia do wydziału: " + (newDept != null ? newDept : "Brak"));
+                history.setChangerId(changerId);
+                historyRepository.save(history);
+
+                String displayName = saved.getAddress() != null ? saved.getAddress().getDisplayName() : null;
+                ComplaintManualRouteRequestedEvent event = new ComplaintManualRouteRequestedEvent(
+                        saved.getId(),
+                        saved.getCategory(),
+                        displayName,
+                        saved.isUrgent(),
+                        newDept,
+                        oldDept
+                );
+                events.publishEvent(event);
+                log.info("Published: {}", event);
+            }
         }
 
         log.info("Updated complaint {}", saved.getId());
@@ -215,6 +272,11 @@ public class ComplaintsService {
                     .toList();
         }
 
+        Long firstAttachmentId = null;
+        if (complaint.getAttachments() != null && !complaint.getAttachments().isEmpty()) {
+            firstAttachmentId = complaint.getAttachments().get(0).getId();
+        }
+
         return new ComplaintResponseDto(
                 complaint.getId(),
                 complaint.getTitle(),
@@ -228,6 +290,7 @@ public class ComplaintsService {
                 complaint.getAssignedDepartment(),
                 complaint.getViewCount(),
                 complaint.isUrgent(),
+                firstAttachmentId,
                 historyList
         );
     }

@@ -13,6 +13,8 @@ public record ComplaintUpdateDto(
         @Schema(description = "Nowy status zgłoszenia", example = "ARCHIVED")
         ComplaintStatus status,
         @Schema(description = "Komentarz (powód zmiany statusu)", example = "Zgłoszenie niezasadne")
-        String comment
+        String comment,
+        @Schema(description = "Docelowy wydział w przypadku ręcznego przekierowania", example = "Wydział Dróg i Utrzymania Miasta")
+        String department
 ) {
 }

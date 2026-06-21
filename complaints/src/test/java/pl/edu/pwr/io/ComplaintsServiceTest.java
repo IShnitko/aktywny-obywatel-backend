@@ -165,17 +165,17 @@ class ComplaintsServiceTest {
         complaint2.setUpdatedAt(LocalDateTime.now());
 
         org.springframework.data.domain.Page<Complaint> page = new org.springframework.data.domain.PageImpl<>(java.util.List.of(complaint1, complaint2));
-        when(complaintRepository.findAll(org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class))).thenReturn(page);
+        when(complaintRepository.findAll(org.mockito.ArgumentMatchers.any(org.springframework.data.jpa.domain.Specification.class), org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class))).thenReturn(page);
 
         // Act
-        PagedResponseDto<ComplaintResponseDto> responses = complaintService.getAll(org.springframework.data.domain.PageRequest.of(0, 20));
+        PagedResponseDto<ComplaintResponseDto> responses = complaintService.getAll(null, null, org.springframework.data.domain.PageRequest.of(0, 20));
 
         // Assert
         assertNotNull(responses);
         assertEquals(2, responses.content().size());
         assertEquals(1L, responses.content().get(0).id());
         assertEquals(2L, responses.content().get(1).id());
-        verify(complaintRepository, times(1)).findAll(org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class));
+        verify(complaintRepository, times(1)).findAll(org.mockito.ArgumentMatchers.any(org.springframework.data.jpa.domain.Specification.class), org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class));
     }
 
     @Test
@@ -183,14 +183,14 @@ class ComplaintsServiceTest {
     void testGetAllComplaintsEmpty() {
         // Arrange
         org.springframework.data.domain.Page<Complaint> page = new org.springframework.data.domain.PageImpl<>(java.util.List.of());
-        when(complaintRepository.findAll(org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class))).thenReturn(page);
+        when(complaintRepository.findAll(org.mockito.ArgumentMatchers.any(org.springframework.data.jpa.domain.Specification.class), org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class))).thenReturn(page);
 
         // Act
-        PagedResponseDto<ComplaintResponseDto> responses = complaintService.getAll(org.springframework.data.domain.PageRequest.of(0, 20));
+        PagedResponseDto<ComplaintResponseDto> responses = complaintService.getAll(null, null, org.springframework.data.domain.PageRequest.of(0, 20));
 
         // Assert
         assertNotNull(responses);
         assertTrue(responses.content().isEmpty());
-        verify(complaintRepository, times(1)).findAll(org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class));
+        verify(complaintRepository, times(1)).findAll(org.mockito.ArgumentMatchers.any(org.springframework.data.jpa.domain.Specification.class), org.mockito.ArgumentMatchers.any(org.springframework.data.domain.Pageable.class));
     }
 }

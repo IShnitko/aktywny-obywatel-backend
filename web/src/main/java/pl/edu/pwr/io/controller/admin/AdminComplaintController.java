@@ -35,9 +35,13 @@ public class AdminComplaintController {
     @Operation(summary = "Pobranie wszystkich zgłoszeń z danymi autorów")
     public ResponseEntity<PagedResponseDto<AdminComplaintResponseDto>> getAll(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) ComplaintStatus status,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "desc") String sortOrder
     ) {
-        PagedResponseDto<ComplaintResponseDto> paged = complaintsService.getAll(PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+        Sort.Direction direction = "asc".equalsIgnoreCase(sortOrder) ? Sort.Direction.ASC : Sort.Direction.DESC;
+        PagedResponseDto<ComplaintResponseDto> paged = complaintsService.getAll(status, search, PageRequest.of(page, size, Sort.by(direction, "createdAt")));
         List<AdminComplaintResponseDto> result = paged.content().stream().map(complaint -> {
             UserProfileDto author = null;
             try {
@@ -72,16 +76,9 @@ public class AdminComplaintController {
             @RequestParam(required = false) ComplaintStatus status,
             @RequestParam(required = false) String search) {
         
-        // Retrieve all complaints (you might want to pass status and search to the service)
-        // For now, we fetch all and filter in memory if the service doesn't support it directly.
-        // In a real app, you should push this to the repository.
-        PagedResponseDto<ComplaintResponseDto> paged = complaintsService.getAll(PageRequest.of(0, 10000, Sort.by(Sort.Direction.DESC, "createdAt")));
+        PagedResponseDto<ComplaintResponseDto> paged = complaintsService.getAll(status, search, PageRequest.of(0, 10000, Sort.by(Sort.Direction.DESC, "createdAt")));
         
-        List<ComplaintResponseDto> filtered = paged.content().stream()
-                .filter(c -> status == null || c.status() == status)
-                .filter(c -> search == null || c.title().toLowerCase().contains(search.toLowerCase()) || 
-                             (c.description() != null && c.description().toLowerCase().contains(search.toLowerCase())))
-                .collect(Collectors.toList());
+        List<ComplaintResponseDto> filtered = paged.content();
 
         StringBuilder csvBuilder = new StringBuilder();
         // Add UTF-8 BOM so Excel opens it correctly
@@ -174,7 +171,7 @@ public class AdminComplaintController {
         org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         String adminEmail = (auth != null && auth.getName() != null) ? auth.getName() : "ADMIN";
         
-        ComplaintUpdateDto updateDto = new ComplaintUpdateDto(null, null, null, request.status(), request.comment());
+        ComplaintUpdateDto updateDto = new ComplaintUpdateDto(null, null, null, request.status(), request.comment(), null);
         ComplaintResponseDto updated = complaintsService.updateComplaint(id, updateDto, adminEmail, null); // we'll update service soon
         UserProfileDto author = null;
         try {
