@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(ComplaintController.class)
+@org.springframework.test.context.ActiveProfiles("test")
 @DisplayName("ComplaintController Integration Tests")
 class ComplaintControllerTest {
 
