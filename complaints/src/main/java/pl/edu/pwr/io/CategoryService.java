@@ -25,7 +25,6 @@ public class CategoryService {
                 c.getCode(),
                 c.getLabel(),
                 c.getColor(),
-                c.getEmail(),
                 c.getTopics(),
                 topicEmailsFor(c.getCode()),
                 c.getDisclaimer()

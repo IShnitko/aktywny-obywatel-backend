@@ -38,6 +38,13 @@ public class ComplaintController {
         return ResponseEntity.ok(categoryService.getAll());
     }
 
+    @GetMapping("/popular-topics")
+    @Operation(summary = "Pobranie najczęstszych tematów zgłoszeń")
+    public ResponseEntity<List<String>> getPopularTopics(
+            @RequestParam(defaultValue = "5") int limit) {
+        return ResponseEntity.ok(complaintService.getPopularTopics(limit));
+    }
+
     @PostMapping
     @Operation(
             summary = "Utworzenie nowego zgłoszenia",

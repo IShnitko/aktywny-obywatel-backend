@@ -66,6 +66,71 @@ public class AdminComplaintController {
         return ResponseEntity.ok(new AdminComplaintResponseDto(complaint, author));
     }
 
+    @GetMapping("/export")
+    @Operation(summary = "Eksport zgłoszeń do CSV")
+    public ResponseEntity<byte[]> exportToCsv(
+            @RequestParam(required = false) ComplaintStatus status,
+            @RequestParam(required = false) String search) {
+        
+        // Retrieve all complaints (you might want to pass status and search to the service)
+        // For now, we fetch all and filter in memory if the service doesn't support it directly.
+        // In a real app, you should push this to the repository.
+        PagedResponseDto<ComplaintResponseDto> paged = complaintsService.getAll(PageRequest.of(0, 10000, Sort.by(Sort.Direction.DESC, "createdAt")));
+        
+        List<ComplaintResponseDto> filtered = paged.content().stream()
+                .filter(c -> status == null || c.status() == status)
+                .filter(c -> search == null || c.title().toLowerCase().contains(search.toLowerCase()) || 
+                             (c.description() != null && c.description().toLowerCase().contains(search.toLowerCase())))
+                .collect(Collectors.toList());
+
+        StringBuilder csvBuilder = new StringBuilder();
+        // Add UTF-8 BOM so Excel opens it correctly
+        csvBuilder.append('\uFEFF');
+        csvBuilder.append("ID;Tytuł;Opis;Kategoria;Status;Szerokość;Długość;Data utworzenia;Data aktualizacji;ID Użytkownika;Imię użytkownika;Nazwisko użytkownika;Email użytkownika;Miasto;Kod pocztowy;Ulica;Numer domu;Adres pełny\n");
+        
+        for (ComplaintResponseDto c : filtered) {
+            UserProfileDto author = null;
+            try {
+                if (c.userId() != null) {
+                    author = authService.getUserProfileById(c.userId());
+                }
+            } catch (Exception e) {
+            }
+
+            String title = c.title() != null ? c.title().replace("\"", "\"\"") : "";
+            String description = c.description() != null ? c.description().replace("\"", "\"\"") : "";
+            String category = c.category() != null ? c.category() : "";
+            String stat = c.status() != null ? c.status().name() : "";
+            String lat = c.address() != null ? String.valueOf(c.address().latitude()) : "";
+            String lng = c.address() != null ? String.valueOf(c.address().longitude()) : "";
+            String createdAt = c.createdAt() != null ? c.createdAt().toString() : "";
+            String updatedAt = c.updatedAt() != null ? c.updatedAt().toString() : "";
+            String userId = c.userId() != null ? String.valueOf(c.userId()) : "";
+            
+            String authorFirstName = author != null && author.firstName() != null ? author.firstName().replace("\"", "\"\"") : "";
+            String authorLastName = author != null && author.lastName() != null ? author.lastName().replace("\"", "\"\"") : "";
+            String authorEmail = author != null && author.email() != null ? author.email().replace("\"", "\"\"") : "";
+
+            String city = c.address() != null && c.address().city() != null ? c.address().city().replace("\"", "\"\"") : "";
+            String postalCode = c.address() != null && c.address().postalCode() != null ? c.address().postalCode() : "";
+            String street = c.address() != null && c.address().street() != null ? c.address().street().replace("\"", "\"\"") : "";
+            String houseNumber = c.address() != null && c.address().houseNumber() != null ? c.address().houseNumber() : "";
+            String displayName = c.address() != null && c.address().displayName() != null ? c.address().displayName().replace("\"", "\"\"") : "";
+
+            csvBuilder.append(String.format("%d;\"%s\";\"%s\";\"%s\";\"%s\";\"%s\";\"%s\";\"%s\";\"%s\";\"%s\";\"%s\";\"%s\";\"%s\";\"%s\";\"%s\";\"%s\";\"%s\";\"%s\"\n",
+                    c.id(), title, description, category, stat, lat, lng, createdAt, updatedAt, userId, authorFirstName, authorLastName, authorEmail, city, postalCode, street, houseNumber, displayName));
+        }
+
+        byte[] csvBytes = csvBuilder.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+        headers.setContentType(org.springframework.http.MediaType.parseMediaType("text/csv"));
+        headers.setContentDispositionFormData("attachment", "zgloszenia.csv");
+        headers.setCacheControl("must-revalidate, post-check=0, pre-check=0");
+
+        return new ResponseEntity<>(csvBytes, headers, org.springframework.http.HttpStatus.OK);
+    }
+
     @DeleteMapping("/{id}")
     @Operation(summary = "Usunięcie zgłoszenia")
     public ResponseEntity<Void> deleteComplaint(@PathVariable Long id) {

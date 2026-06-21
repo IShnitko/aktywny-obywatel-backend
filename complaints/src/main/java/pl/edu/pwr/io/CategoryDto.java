@@ -11,7 +11,6 @@ public record CategoryDto(
         String id,
         String label,
         String color,
-        String email,
         List<String> topics,
         Map<String, String> topicEmails,
         String disclaimer

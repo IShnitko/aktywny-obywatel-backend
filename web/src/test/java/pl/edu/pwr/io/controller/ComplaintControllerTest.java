@@ -66,6 +66,7 @@ class ComplaintControllerTest {
                 java.time.LocalDateTime.now(),
                 java.time.LocalDateTime.now(),
                 1L,
+                null,
                 0,
                 false,
                 java.util.Collections.emptyList()

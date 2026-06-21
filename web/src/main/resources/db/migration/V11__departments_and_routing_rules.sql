@@ -1,4 +1,4 @@
--- Wydziały (urzędy). Maile puste - do uzupełnienia w panelu admina.
+-- Wydziały (urzędy) wraz z przypisanymi adresami email.
 CREATE TABLE departments (
     id       BIGSERIAL    PRIMARY KEY,
     name     VARCHAR(255) NOT NULL UNIQUE,
@@ -14,20 +14,21 @@ CREATE TABLE routing_rules (
     channel         VARCHAR(20)  NOT NULL DEFAULT 'email'
 );
 
--- Dane startowe: wydziały (pełne nazwy, maile puste)
+-- Dane startowe: wydziały wraz z adresami e-mail zdefiniowanymi uprzednio w kategoriach
 INSERT INTO departments (name, email) VALUES
-    ('Miejskie Przedsiębiorstwo Komunikacyjne we Wrocławiu',                    NULL),
-    ('Ekosystem Sp. z o.o.',                                                    NULL),
-    ('Zarząd Zieleni Miejskiej we Wrocławiu',                                   NULL),
-    ('Miejskie Przedsiębiorstwo Wodociągów i Kanalizacji we Wrocławiu',         NULL),
-    ('Zarząd Dróg i Utrzymania Miasta we Wrocławiu',                            NULL),
-    ('Straż Miejska Wrocławia',                                                 NULL),
-    ('Wojewódzki Inspektorat Ochrony Środowiska we Wrocławiu',                  NULL),
-    ('Państwowe Gospodarstwo Wodne Wody Polskie',                              NULL),
-    ('Wrocławskie Centrum Sprawiedliwości Naprawczej',                          NULL),
-    ('PKP Polskie Linie Kolejowe S.A.',                                         NULL),
-    ('Towarzystwo Opieki nad Zwierzętami we Wrocławiu',                         NULL),
-    ('Urząd Miejski Wrocławia',                                                 NULL);
+    ('Miejskie Przedsiębiorstwo Komunikacyjne we Wrocławiu',                    'bop@mpk.wroc.pl'),
+    ('Ekosystem Sp. z o.o.',                                                    'ekosystem@ekosystem.wroc.pl'),
+    ('Zarząd Zieleni Miejskiej we Wrocławiu',                                   'sekretariat@zzm.wroc.pl'),
+    ('Miejskie Przedsiębiorstwo Wodociągów i Kanalizacji we Wrocławiu',         'pogotowie@mpwik.wroc.pl'),
+    ('Zarząd Dróg i Utrzymania Miasta we Wrocławiu',                            'zgloszenia@zdium.wroc.pl'),
+    ('Straż Miejska Wrocławia',                                                 'straz@smwroclaw.pl'),
+    ('Wojewódzki Inspektorat Ochrony Środowiska we Wrocławiu',                  'wios@wroclaw.wios.gov.pl'),
+    ('Państwowe Gospodarstwo Wodne Wody Polskie',                               'nw-wroclaw@wody.gov.pl'),
+    ('Wrocławskie Centrum Sprawiedliwości Naprawczej',                          'kontakt@wcsn.pl'),
+    ('PKP Polskie Linie Kolejowe S.A.',                                         'sekretariat.iif@plk-sa.pl'),
+    ('Towarzystwo Opieki nad Zwierzętami we Wrocławiu',                         'czk@um.wroc.pl'),
+    ('Urząd Miejski Wrocławia',                                                 'kum@um.wroc.pl'),
+    ('Tauron Dystrybucja S.A.',                                                 'info@tauron-dystrybucja.pl');
 
 -- Dane startowe: reguły kategoria -> wydział (klucze kategorii wg frontendu)
 INSERT INTO routing_rules (category, department_name, channel) VALUES
@@ -44,4 +45,5 @@ INSERT INTO routing_rules (category, department_name, channel) VALUES
     ('animals',         'Towarzystwo Opieki nad Zwierzętami we Wrocławiu',                 'email'),
     ('hate-speech',     'Wrocławskie Centrum Sprawiedliwości Naprawczej',                  'email'),
     ('railway',         'PKP Polskie Linie Kolejowe S.A.',                                 'email'),
+    ('power-outage',    'Tauron Dystrybucja S.A.',                                         'email'),
     ('other',           'Urząd Miejski Wrocławia',                                         'email');

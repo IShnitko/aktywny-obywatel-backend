@@ -19,7 +19,6 @@ public class Category {
 
     private String label;
     private String color;
-    private String email;
 
     @Column(name = "disclaimer", length = 1000)
     private String disclaimer;

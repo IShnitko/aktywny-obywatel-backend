@@ -14,6 +14,7 @@ import pl.edu.pwr.io.events.ComplaintRoutedEvent;
 public class ComplaintStatusUpdater {
 
     private final ComplaintRepository repository;
+    private final ComplaintHistoryRepository historyRepository;
 
     @ApplicationModuleListener
     public void onComplaintRouted(ComplaintRoutedEvent event) {
@@ -21,9 +22,20 @@ public class ComplaintStatusUpdater {
         
         repository.findById(event.complaintId()).ifPresentOrElse(
             complaint -> {
+                ComplaintStatus oldStatus = complaint.getStatus();
                 complaint.setStatus(ComplaintStatus.ROUTED);
+                complaint.setAssignedDepartment(event.departmentName());
                 repository.save(complaint);
-                log.info("Complaint #{} status updated to ROUTED", event.complaintId());
+                
+                ComplaintHistory history = new ComplaintHistory();
+                history.setComplaint(complaint);
+                history.setOldStatus(oldStatus);
+                history.setNewStatus(ComplaintStatus.ROUTED);
+                history.setSource("SYSTEM");
+                history.setComment("Zgłoszenie przekazano do urzędu: " + event.departmentName());
+                historyRepository.save(history);
+                
+                log.info("Complaint #{} status updated to ROUTED and history saved", event.complaintId());
             },
             () -> log.warn("Complaint #{} not found for status update", event.complaintId())
         );

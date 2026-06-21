@@ -24,6 +24,11 @@ public class ComplaintsService {
     private final ComplaintHistoryRepository historyRepository;
     private final ApplicationEventPublisher events;
 
+    @Transactional(readOnly = true)
+    public List<String> getPopularTopics(int limit) {
+        return repository.findPopularTopics(org.springframework.data.domain.PageRequest.of(0, limit));
+    }
+
     public ComplaintResponseDto create(ComplaintRequestDto request) {
         if (request.address() == null) {
             throw new BusinessException("Address is required", HttpStatus.BAD_REQUEST);
@@ -44,7 +49,7 @@ public class ComplaintsService {
         history.setOldStatus(null);
         history.setNewStatus(saved.getStatus());
         history.setSource("SYSTEM");
-        history.setComment("Utworzono zgłoszenie");
+        history.setComment("Zgłoszenie zostało przyjęte przez system.");
         history.setChangerId(request.userId());
         historyRepository.save(history);
 
@@ -220,6 +225,7 @@ public class ComplaintsService {
                 complaint.getCreatedAt(),
                 complaint.getUpdatedAt(),
                 complaint.getUserId(),
+                complaint.getAssignedDepartment(),
                 complaint.getViewCount(),
                 complaint.isUrgent(),
                 historyList

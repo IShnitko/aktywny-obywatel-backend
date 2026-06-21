@@ -36,6 +36,8 @@ public class Complaint {
 
     private Long userId;
 
+    private String assignedDepartment;
+
     @Column(nullable = false, columnDefinition = "integer default 0")
     private int viewCount = 0;
 

@@ -24,6 +24,8 @@ public record ComplaintResponseDto(
         LocalDateTime updatedAt,
         @Schema(description = "ID użytkownika")
         Long userId,
+        @Schema(description = "Przypisany wydział")
+        String assignedDepartment,
         @Schema(description = "Liczba wyświetleń")
         Integer viewCount,
         @Schema(description = "Czy zgłoszenie jest pilne")
@@ -32,6 +34,6 @@ public record ComplaintResponseDto(
         java.util.List<ComplaintHistoryDto> history
 ) {
     public ComplaintResponseDto(Long id, ComplaintStatus status) {
-        this(id, null, null, null, null, status, null, null, null, 0, false, null);
+        this(id, null, null, null, null, status, null, null, null, null, 0, false, null);
     }
 }

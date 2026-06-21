@@ -3,7 +3,6 @@ CREATE TABLE categories (
     code       VARCHAR(50)  PRIMARY KEY,
     label      VARCHAR(255) NOT NULL,
     color      VARCHAR(20),
-    email      VARCHAR(255),
     disclaimer VARCHAR(1000),
     sort_order INT
 );
@@ -15,22 +14,22 @@ CREATE TABLE category_topics (
     PRIMARY KEY (category_code, position)
 );
 
-INSERT INTO categories (code, label, color, email, disclaimer, sort_order) VALUES
- ('transport',      'Komunikacja miejska',              '#00ACC1', 'bop@mpk.wroc.pl',              NULL, 1),
- ('cleaning',       'Sprzątanie i odpady',              '#8E24AA', 'ekosystem@ekosystem.wroc.pl', NULL, 2),
- ('greenery',       'Zieleń i parki',                   '#43A047', 'sekretariat@zzm.wroc.pl',     NULL, 3),
- ('water',          'Woda i ścieki',                    '#1E88E5', 'pogotowie@mpwik.wroc.pl',     NULL, 4),
- ('roads',          'Drogi i ulice',                    '#E53935', 'zgloszenia@zdium.wroc.pl',    NULL, 5),
- ('waste-burning',  'Palenie odpadów',                  '#F4511E', 'straz@smwroclaw.pl',          NULL, 6),
- ('parking',        'Niepoprawne parkowanie',           '#FB8C00', 'straz@smwroclaw.pl',          NULL, 7),
- ('no-entry',       'Nieprzestrzeganie zakazu wjazdu',  '#E53935', 'straz@smwroclaw.pl',          NULL, 8),
- ('illegal-dumping','Nielegalne składowanie odpadów',   '#8E24AA', 'wios@wroclaw.wios.gov.pl',    NULL, 9),
- ('waterways',      'Wody i rzeki',                     '#00ACC1', 'nw-wroclaw@wody.gov.pl',      NULL, 10),
- ('animals',        'Zwierzęta',                        '#43A047', 'czk@um.wroc.pl',              NULL, 11),
- ('hate-speech',    'Mowa nienawiści',                  '#757575', 'kontakt@wcsn.pl',             NULL, 12),
- ('railway',        'Problemy z przejazdami kolejowymi','#FB8C00', 'sekretariat.iif@plk-sa.pl',   NULL, 13),
- ('power-outage',   'Awaria prądu',                     '#FBC02D', 'info@tauron-dystrybucja.pl',  'Jeśli mieszkanie jest własnością wspólnoty mieszkaniowej/spółdzielni, skontaktuj się bezpośrednio z tą jednostką.', 14),
- ('other',          'Pozostałe zgłoszenia',             '#9E9E9E', 'kum@um.wroc.pl',              NULL, 15);
+INSERT INTO categories (code, label, color, disclaimer, sort_order) VALUES
+ ('transport',      'Komunikacja miejska',              '#00ACC1', NULL, 1),
+ ('cleaning',       'Sprzątanie i odpady',              '#8E24AA', NULL, 2),
+ ('greenery',       'Zieleń i parki',                   '#43A047', NULL, 3),
+ ('water',          'Woda i ścieki',                    '#1E88E5', NULL, 4),
+ ('roads',          'Drogi i ulice',                    '#E53935', NULL, 5),
+ ('waste-burning',  'Palenie odpadów',                  '#F4511E', NULL, 6),
+ ('parking',        'Niepoprawne parkowanie',           '#FB8C00', NULL, 7),
+ ('no-entry',       'Nieprzestrzeganie zakazu wjazdu',  '#E53935', NULL, 8),
+ ('illegal-dumping','Nielegalne składowanie odpadów',   '#8E24AA', NULL, 9),
+ ('waterways',      'Wody i rzeki',                     '#00ACC1', NULL, 10),
+ ('animals',        'Zwierzęta',                        '#43A047', NULL, 11),
+ ('hate-speech',    'Mowa nienawiści',                  '#757575', NULL, 12),
+ ('railway',        'Problemy z przejazdami kolejowymi','#FB8C00', NULL, 13),
+ ('power-outage',   'Awaria prądu',                     '#FBC02D', 'Jeśli mieszkanie jest własnością wspólnoty mieszkaniowej/spółdzielni, skontaktuj się bezpośrednio z tą jednostką.', 14),
+ ('other',          'Pozostałe zgłoszenia',             '#9E9E9E', NULL, 15);
 
 INSERT INTO category_topics (category_code, topic, position) VALUES
  ('transport','Uszkodzona ławka na przystanku',0),
