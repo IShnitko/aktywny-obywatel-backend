@@ -54,8 +54,8 @@ public class SecurityConfig {
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter,
             ApiKeyAuthFilter apiKeyAuthFilter,
-            @Value("${server.http.port}") int httpPort,
-            @Value("${server.port}") int httpsPort) {
+            @Value("${server.http.port:8080}") int httpPort,
+            @Value("${server.port:8443}") int httpsPort) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.apiKeyAuthFilter = apiKeyAuthFilter;
         this.httpPort = httpPort;
@@ -63,6 +63,7 @@ public class SecurityConfig {
     }
 
     @Bean
+    @org.springframework.context.annotation.Profile("!test")
     public ServletWebServerFactory servletContainer(){
         TomcatServletWebServerFactory tomcat = new TomcatServletWebServerFactory();
         tomcat.addAdditionalTomcatConnectors(createStandardConnection());
