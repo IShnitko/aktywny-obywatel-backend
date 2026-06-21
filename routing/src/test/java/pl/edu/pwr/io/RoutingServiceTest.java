@@ -67,7 +67,7 @@ class RoutingServiceTest {
 
         // Assert
         verify(routeDecisionRepository, times(1)).save(any(RouteDecision.class));
-        verify(eventPublisher, times(1)).publishEvent(any());
+        verify(eventPublisher, times(1)).publishEvent((Object) any());
     }
 
     @Test
@@ -87,7 +87,7 @@ class RoutingServiceTest {
 
         // Assert
         verify(routeDecisionRepository, times(1)).save(any(RouteDecision.class));
-        verify(eventPublisher, times(1)).publishEvent(any());
+        verify(eventPublisher, times(1)).publishEvent((Object) any());
     }
 
     @Test
@@ -107,7 +107,7 @@ class RoutingServiceTest {
 
         // Assert
         verify(routeDecisionRepository, times(1)).save(any(RouteDecision.class));
-        verify(eventPublisher, times(1)).publishEvent(any());
+        verify(eventPublisher, times(1)).publishEvent((Object) any());
     }
 
     @Test
@@ -127,7 +127,7 @@ class RoutingServiceTest {
 
         // Assert
         verify(routeDecisionRepository, times(1)).save(any(RouteDecision.class));
-        verify(eventPublisher, times(1)).publishEvent(any());
+        verify(eventPublisher, times(1)).publishEvent((Object) any());
     }
 }
 
