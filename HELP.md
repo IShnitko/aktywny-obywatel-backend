@@ -55,7 +55,6 @@ MinIO stores file attachments for complaints.
 * **Credentials:**
     * **User:** `minioadmin`
     * **Password:** `minioadmin123`
-* ~~**Important:** On the first run, log into the Web UI, go to **Buckets**, and ensure the `complaints-attachments` bucket exists. If it doesn't appear automatically, create it manually so file uploads work correctly.~~
 
 ---
 
