@@ -32,6 +32,7 @@ public class MinioConfig {
     }
 
     @Bean
+    @org.springframework.context.annotation.Profile("!test")
     public ApplicationRunner minioInit(MinioClient minioClient) {
         return args -> {
             boolean exists = minioClient.bucketExists(
