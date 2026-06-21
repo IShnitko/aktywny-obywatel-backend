@@ -87,8 +87,9 @@ class FileAttachmentTest {
         Complaint saved = complaintRepository.save(complaint);
 
         FileAttachment attachment = FileAttachment.create(saved, "test.pdf", "path", "pdf", 1024L);
-        FileAttachment savedAttachment = repository.save(attachment);
-        Long attachmentId = savedAttachment.getId();
+        saved.addAttachment(attachment);
+        saved = complaintRepository.save(saved);
+        Long attachmentId = saved.getAttachments().get(0).getId();
 
         // Act
         complaintRepository.delete(saved);
@@ -108,8 +109,9 @@ class FileAttachmentTest {
         Complaint saved = complaintRepository.save(complaint);
 
         FileAttachment attachment = FileAttachment.create(saved, "test.pdf", "path", "pdf", 1024L);
-        FileAttachment savedAttachment = repository.save(attachment);
-        Long attachmentId = savedAttachment.getId();
+        saved.addAttachment(attachment);
+        saved = complaintRepository.save(saved);
+        Long attachmentId = saved.getAttachments().get(0).getId();
 
         // Act
         repository.deleteById(attachmentId);

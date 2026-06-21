@@ -156,6 +156,8 @@ class ComplaintIntegrationTest {
                 "application/octet-stream",
                 1024L
         );
-        return fileRepository.save(attachment);
+        complaint.addAttachment(attachment);
+        complaintRepository.save(complaint);
+        return attachment;
     }
 }

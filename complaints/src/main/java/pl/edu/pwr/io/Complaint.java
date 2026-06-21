@@ -43,9 +43,19 @@ public class Complaint {
     @Column(nullable = false, columnDefinition = "integer default 0")
     private int viewCount = 0;
 
-    @OneToMany(mappedBy = "complaint", fetch = FetchType.LAZY)
+    @OneToMany(mappedBy = "complaint", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @org.hibernate.annotations.BatchSize(size = 20)
     private List<FileAttachment> attachments = new ArrayList<>();
+
+    public void addAttachment(FileAttachment attachment) {
+        attachments.add(attachment);
+        attachment.setComplaint(this);
+    }
+
+    public void removeAttachment(FileAttachment attachment) {
+        attachments.remove(attachment);
+        attachment.setComplaint(null);
+    }
 
     public void incrementViewCount() {
         this.viewCount++;
