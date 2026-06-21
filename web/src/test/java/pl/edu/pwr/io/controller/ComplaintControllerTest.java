@@ -37,6 +37,9 @@ class ComplaintControllerTest {
     @MockitoBean
     private FileUploadService fileUploadService;
 
+    @MockitoBean
+    private pl.edu.pwr.io.RoutingAdminService routingAdminService;
+
     private ComplaintResponseDto complaintDto;
     private ComplaintRequestDto requestDto;
     private FileAttachmentDto fileDto;

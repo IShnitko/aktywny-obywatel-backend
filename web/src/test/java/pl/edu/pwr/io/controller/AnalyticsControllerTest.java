@@ -27,6 +27,9 @@ class AnalyticsControllerTest {
     @MockitoBean
     private AnalyticsService analyticsService;
 
+    @MockitoBean
+    private pl.edu.pwr.io.RoutingAdminService routingAdminService;
+
     private AnalyticsStatDto statDto;
 
     @BeforeEach
