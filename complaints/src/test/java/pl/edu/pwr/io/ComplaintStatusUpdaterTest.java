@@ -20,6 +20,9 @@ class ComplaintStatusUpdaterTest {
     @Mock
     private ComplaintRepository complaintRepository;
 
+    @Mock
+    private ComplaintHistoryRepository historyRepository;
+
     @InjectMocks
     private ComplaintStatusUpdater complaintStatusUpdater;
 

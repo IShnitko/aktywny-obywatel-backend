@@ -62,11 +62,13 @@ class FileUploadServiceTest {
         attachment1.setId(1L);
         attachment1.setFileName("file1.pdf");
         attachment1.setMinioPath("complaint-1/uuid_file1.pdf");
+        attachment1.setUploadedAt(java.time.LocalDateTime.now());
 
         FileAttachment attachment2 = new FileAttachment();
         attachment2.setId(2L);
         attachment2.setFileName("file2.jpg");
         attachment2.setMinioPath("complaint-1/uuid_file2.jpg");
+        attachment2.setUploadedAt(java.time.LocalDateTime.now());
 
         when(fileRepository.findByComplaintId(1L)).thenReturn(List.of(attachment1, attachment2));
 
