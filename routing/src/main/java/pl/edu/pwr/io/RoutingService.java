@@ -64,17 +64,8 @@ public class RoutingService {
         decision.setDecidedAt(LocalDateTime.now());
         repository.save(decision);
 
-        // PUSH: jeśli wydział ma skonfigurowany apiUrl, wysyłamy zgłoszenie do jego systemu
-        if (deptApiUrl != null && !deptApiUrl.isBlank()) {
-            java.util.Map<String, Object> payload = new java.util.HashMap<>();
-            payload.put("complaintId", event.complaintId());
-            payload.put("category", event.category());
-            payload.put("address", event.address());
-            payload.put("department", deptName);
-            payload.put("urgent", event.urgent());
-            pushClient.push(deptApiUrl, payload);
-        }
-
+        // Dostarczenie do systemu instytucji (PUSH/PULL/EMAIL + rejestr dostarczeń)
+        // realizuje IntegrationDeliveryService — reakcja na ComplaintRoutedEvent (S7).
         // Kolejność pól rekordu: (complaintId, departmentName, departmentEmail, departmentCode)
         ComplaintRoutedEvent routed = new ComplaintRoutedEvent(
                 event.complaintId(),
@@ -131,15 +122,7 @@ public class RoutingService {
         decision.setDecidedAt(LocalDateTime.now());
         repository.save(decision);
 
-        if (deptApiUrl != null && !deptApiUrl.isBlank()) {
-            java.util.Map<String, Object> payload = new java.util.HashMap<>();
-            payload.put("complaintId", event.complaintId());
-            payload.put("category", event.category());
-            payload.put("address", event.addressDisplayName());
-            payload.put("department", event.departmentName());
-            payload.put("urgent", event.urgent());
-            pushClient.push(deptApiUrl, payload);
-        }
+        // Dostarczenie (PUSH z kluczem idempotencji, PULL lub EMAIL) — IntegrationDeliveryService.
 
         ComplaintRoutedEvent routed = new ComplaintRoutedEvent(
                 event.complaintId(),

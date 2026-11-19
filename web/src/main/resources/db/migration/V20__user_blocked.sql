@@ -1,0 +1,2 @@
+-- WF-24: administrator blokuje i usuwa konta użytkowników
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_blocked BOOLEAN NOT NULL DEFAULT FALSE;

@@ -31,6 +31,7 @@ public class ComplaintController {
     private final ComplaintsService complaintService;
     private final FileUploadService fileUploadService;
     private final CategoryService categoryService;
+    private final pl.edu.pwr.io.controller.CurrentUserResolver currentUser;
 
     @GetMapping("/categories")
     @Operation(summary = "Lista kategorii zgłoszeń wraz z tematami i mailami")
@@ -57,9 +58,11 @@ public class ComplaintController {
     public ResponseEntity<ComplaintResponseDto> create(
             @Valid @RequestBody ComplaintRequestDto request) {
 
+        // Autor zgłoszenia pochodzi wyłącznie z tokenu JWT – nigdy z ciała żądania (OWASP A01)
+        ComplaintRequestDto authorized = request.withUserId(currentUser.requireUserId());
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(complaintService.create(request));
+                .body(complaintService.create(authorized));
     }
 
     @GetMapping("/{id}")
@@ -77,10 +80,10 @@ public class ComplaintController {
             description = "Zwraca zgłoszenia zalogowanego użytkownika"
     )
     public ResponseEntity<PagedResponseDto<ComplaintResponseDto>> getMyReports(
-            @RequestParam Long userId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
+        Long userId = currentUser.requireUserId();
         return ResponseEntity.ok(complaintService.getMyReports(userId, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))));
     }
 
@@ -124,6 +127,26 @@ public class ComplaintController {
             @PathVariable Long id) {
         complaintService.incrementViewCount(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/urgent")
+    @Operation(
+            summary = "Potwierdzenie pilności zgłoszenia przez mieszkańca",
+            description = "Przełącza potwierdzenie pilności („Potwierdzam, że to pilne”). " +
+                    "Pierwsze potwierdzenie oznacza zgłoszenie jako pilne i podnosi je w listach.",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Zaktualizowany stan pilności"),
+                    @ApiResponse(responseCode = "401", description = "Operacja wymaga zalogowania"),
+                    @ApiResponse(responseCode = "404", description = "Zgłoszenie nie istnieje")
+            }
+    )
+    public ResponseEntity<UrgentStatusDto> confirmUrgent(
+            @Parameter(description = "ID zgłoszenia", example = "1")
+            @PathVariable Long id,
+            @RequestBody(required = false) java.util.Map<String, Boolean> body) {
+        boolean confirmed = body == null || body.getOrDefault("confirmed", Boolean.TRUE);
+        return ResponseEntity.ok(complaintService.setUrgentConfirmation(
+                id, currentUser.requireUserId(), confirmed));
     }
 
     @PostMapping("/{id}/attachments")

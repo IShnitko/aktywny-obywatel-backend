@@ -17,24 +17,8 @@ services:
       timeout: 5s
       retries: 5
 
-  minio:
-    image: minio/minio:latest
-    container_name: aktywny-minio
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin123
-    ports:
-      - "9000:9000"   # API
-      - "9001:9001"   # Web UI
-    volumes:
-      - minio_data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
+  # MinIO wyłączone: obraz niedostępny w tym środowisku (proxy rejestru);
+  # aplikacja startuje fail-soft (WNF-48), przesyłanie zdjęć nieaktywne.
   app:
     build:
       context: .
@@ -44,6 +28,9 @@ services:
       - "8080:8080"
       - "8443:8443"
     environment:
+      # Magazyn załączników: lokalny dysk (obraz MinIO niedostępny w tym środowisku)
+      MINIO_ENABLED: "false"
+
       # PostgreSQL
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/aktywny_obywatel
       SPRING_DATASOURCE_USERNAME: admin
@@ -52,25 +39,29 @@ services:
       # Flyway
       SPRING_FLYWAY_ENABLED: true
 
-      # MinIO
-      MINIO_URL: http://minio:9000
-      MINIO_ACCESS_KEY: minioadmin
-      MINIO_SECRET_KEY: minioadmin123
-      MINIO_BUCKET: complaints-attachments
-
       # SendGrid
       SENDGRID_API_KEY: ${SENDGRID_API_KEY} # add through .env file in root
 
-      FIREBASE_CREDENTIALS_PATH: /app/config/firebase-credentials.json
-
     volumes:
-      - ./config/firebase-credentials.json:/app/config/firebase-credentials.json:ro
+      - attachments_data:/app/data/attachments
     depends_on:
       postgres:
         condition: service_healthy
-      minio:
-        condition: service_healthy
+
+  frontend:
+    build:
+      context: ../aktywny-obywatel-frontend
+      dockerfile: Dockerfile
+      args:
+        # Tryb deweloperski: link aktywacyjny konta widoczny po rejestracji (brak SMTP)
+        VITE_DEV_SHOW_VERIFY_LINK: "1"
+    container_name: aktywny-frontend
+    ports:
+      - "5173:80"
+      - "3000:80"
+    depends_on:
+      - app
 
 volumes:
   postgres_data:
-  minio_data:
+  attachments_data:

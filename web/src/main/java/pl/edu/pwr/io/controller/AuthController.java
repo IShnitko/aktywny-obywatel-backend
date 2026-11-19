@@ -8,6 +8,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import pl.edu.pwr.io.user.User;
+import pl.edu.pwr.io.user.UserRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -30,6 +32,7 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final UserRepository userRepository;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
 
@@ -84,8 +87,15 @@ public class AuthController {
             LoginResponse response = new LoginResponse(jwt, request.email(), role, apiToken);
             return ResponseEntity.ok(response);
         } catch (DisabledException e) {
-            log.warn("User disabled {}", request.email());
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Konto zablokowane"));
+            // Konto nieaktywne: rozróżniamy blokadę (WF-24) od braku weryfikacji e-mail (WNF-41)
+            String reason = userRepository.findByEmail(request.email())
+                    .map(u -> u.isBlocked() ? "Konto zablokowane przez administratora"
+                            : (!u.isVerified()
+                                    ? "Konto niezweryfikowane – sprawdź skrzynkę e-mail i kliknij link aktywacyjny"
+                                    : "Konto nieaktywne"))
+                    .orElse("Konto nieaktywne");
+            log.warn("Login denied for {}: {}", request.email(), reason);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", reason));
         } catch (BadCredentialsException e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Błędny email lub hasło"));
         }

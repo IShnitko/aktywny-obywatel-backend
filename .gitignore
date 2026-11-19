@@ -43,3 +43,6 @@ build/
 
 ### IntelliJ IDEA ###
 .idea
+
+# build/runtime logs
+*.log

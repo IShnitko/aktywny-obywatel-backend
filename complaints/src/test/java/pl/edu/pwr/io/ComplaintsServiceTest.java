@@ -26,6 +26,9 @@ class ComplaintsServiceTest {
     private ComplaintHistoryRepository historyRepository;
 
     @Mock
+    private UrgentVoteRepository urgentVoteRepository;
+
+    @Mock
     private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @InjectMocks

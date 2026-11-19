@@ -42,6 +42,9 @@ class ComplaintControllerTest {
     private pl.edu.pwr.io.RoutingAdminService routingAdminService;
 
     @MockitoBean
+    private pl.edu.pwr.io.controller.CurrentUserResolver currentUser;
+
+    @MockitoBean
     private pl.edu.pwr.io.CategoryService categoryService;
 
     private ComplaintResponseDto complaintDto;
@@ -50,6 +53,8 @@ class ComplaintControllerTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.when(currentUser.requireUserId()).thenReturn(1L);
+        org.mockito.Mockito.when(currentUser.currentUserIdOrNull()).thenReturn(1L);
         AddressDto testAddress = new AddressDto(
                 "123 Main St, Wroclaw", 51.1, 17.0, 111L,
                 "Main St", "123", "Wroclaw", "50-001", "Poland"
@@ -77,6 +82,7 @@ class ComplaintControllerTest {
                 null,
                 0,
                 false,
+                0L,
                 null,
                 java.util.Collections.emptyList()
         );

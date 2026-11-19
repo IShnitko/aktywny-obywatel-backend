@@ -21,8 +21,8 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .map(user -> User
                         .withUsername(user.getEmail())
                         .password(user.getPasswordHash())
-                        .roles(user.isAdmin() ? "ADMIN" : "USER")
-                        .disabled(!user.isVerified())
+                        .roles(user.isAdmin() ? "ADMIN" : (user.isModerator() ? "MODERATOR" : "USER"))
+                        .disabled(user.isBlocked() || !user.isVerified())
                         .build())
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
     }

@@ -1,0 +1,7 @@
+.git
+.idea
+apache-maven-3.9.9
+maven.zip
+**/target
+*.log
+Снимок*.png

@@ -1,9 +1,5 @@
 package pl.edu.pwr.io;
 
-import io.minio.MinioClient;
-import io.minio.PutObjectArgs;
-import io.minio.GetObjectArgs;
-import io.minio.RemoveObjectArgs;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,6 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import pl.edu.pwr.io.common.BusinessException;
+
+import pl.edu.pwr.io.storage.AttachmentStorage;
 
 import java.io.InputStream;
 import java.util.List;
@@ -22,12 +20,9 @@ import java.util.UUID;
 @Slf4j
 public class FileUploadService {
 
-    private final MinioClient minioClient;
+    private final AttachmentStorage storage;
     private final FileAttachmentRepository fileRepository;
     private final ComplaintRepository complaintRepository;
-
-    @Value("${minio.bucket}")
-    private String bucket;
 
     /**
      * Upload file to MinIO and associate with complaint
@@ -53,17 +48,10 @@ public class FileUploadService {
             String uniqueFileName = UUID.randomUUID() + "_" + file.getOriginalFilename();
             String minioPath = "complaint-" + complaintId + "/" + uniqueFileName;
 
-            // Upload to MinIO
-            minioClient.putObject(
-                    PutObjectArgs.builder()
-                            .bucket(bucket)
-                            .object(minioPath)
-                            .stream(file.getInputStream(), file.getSize(), -1)
-                            .contentType(file.getContentType())
-                            .build()
-            );
+            // Upload przez port magazynu (MinIO lub lokalny dysk – adapter)
+            storage.store(minioPath, file.getInputStream(), file.getSize(), file.getContentType());
 
-            log.info("File uploaded to MinIO: {}", minioPath);
+            log.info("File uploaded: {}", minioPath);
 
             // Save attachment record to database
             FileAttachment attachment = FileAttachment.create(
@@ -86,7 +74,7 @@ public class FileUploadService {
     }
 
     /**
-     * Download file from MinIO by attachment ID
+     * Download file from storage by attachment ID
      */
     public InputStream downloadAttachment(Long attachmentId) {
         log.info("Downloading attachment: {}", attachmentId);
@@ -94,17 +82,7 @@ public class FileUploadService {
         FileAttachment attachment = fileRepository.findById(attachmentId)
                 .orElseThrow(() -> BusinessException.notFound("Attachment not found: " + attachmentId));
 
-        try {
-            return minioClient.getObject(
-                    GetObjectArgs.builder()
-                            .bucket(bucket)
-                            .object(attachment.getMinioPath())
-                            .build()
-            );
-        } catch (Exception e) {
-            log.error("File download failed: {}", e.getMessage());
-            throw new RuntimeException("File download failed: " + e.getMessage(), e);
-        }
+        return storage.fetch(attachment.getMinioPath());
     }
 
     /**
@@ -116,22 +94,10 @@ public class FileUploadService {
         FileAttachment attachment = fileRepository.findById(attachmentId)
                 .orElseThrow(() -> BusinessException.notFound("Attachment not found: " + attachmentId));
 
-        try {
-            // Delete from MinIO
-            minioClient.removeObject(
-                    RemoveObjectArgs.builder()
-                            .bucket(bucket)
-                            .object(attachment.getMinioPath())
-                            .build()
-            );
-
-            // Delete from database
-            fileRepository.delete(attachment);
-            log.info("Attachment deleted successfully");
-        } catch (Exception e) {
-            log.error("File deletion failed: {}", e.getMessage());
-            throw new RuntimeException("File deletion failed: " + e.getMessage(), e);
-        }
+        // Delete from storage (adapter) and database
+        storage.remove(attachment.getMinioPath());
+        fileRepository.delete(attachment);
+        log.info("Attachment deleted successfully");
     }
 
     /**

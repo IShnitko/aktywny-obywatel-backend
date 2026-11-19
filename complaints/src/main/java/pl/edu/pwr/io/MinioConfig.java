@@ -9,6 +9,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+        name = "minio.enabled", havingValue = "true", matchIfMissing = true)
 public class MinioConfig {
 
     @Value("${minio.url}")
@@ -35,13 +37,20 @@ public class MinioConfig {
     @org.springframework.context.annotation.Profile("!test")
     public ApplicationRunner minioInit(MinioClient minioClient) {
         return args -> {
-            boolean exists = minioClient.bucketExists(
-                    BucketExistsArgs.builder().bucket(bucket).build()
-            );
-            if (!exists) {
-                minioClient.makeBucket(
-                        MakeBucketArgs.builder().bucket(bucket).build()
+            try {
+                boolean exists = minioClient.bucketExists(
+                        BucketExistsArgs.builder().bucket(bucket).build()
                 );
+                if (!exists) {
+                    minioClient.makeBucket(
+                            MakeBucketArgs.builder().bucket(bucket).build()
+                    );
+                }
+            } catch (Exception ex) {
+                // Izolacja awarii zewnętrznego serwisu (WNF-48): brak magazynu obiektów
+                // nie zatrzymuje aplikacji – nieaktywne jest tylko przesyłanie zdjęć.
+                org.slf4j.LoggerFactory.getLogger(MinioConfig.class)
+                        .warn("MinIO niedostępne przy starcie ({}): przesyłanie zdjęć nieaktywne", ex.getMessage());
             }
         };
     }

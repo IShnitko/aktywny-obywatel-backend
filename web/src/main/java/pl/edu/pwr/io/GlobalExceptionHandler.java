@@ -29,9 +29,22 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", message));
     }
 
+    /** Nieczytelne ciało żądania (np. błędny format daty) → 400 z czytelnym komunikatem. */
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, String>> handleUnreadable(
+            org.springframework.http.converter.HttpMessageNotReadableException ex) {
+        org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class)
+                .warn("Nieprawidłowe ciało żądania: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("error", "Nieprawidłowy format danych wejściowych."));
+    }
+
     /** Awaryjny fallback - żeby front zawsze dostał pole "error", a nie goły 500/400. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> handleGeneric(Exception ex) {
+        // WNF-12: zdarzenia i błędy rejestrowane w dzienniku (bez danych wrażliwych)
+        org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class)
+                .error("Nieobsłużony wyjątek: {}", ex.getMessage(), ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(Map.of("error", "Wystąpił nieoczekiwany błąd. Spróbuj ponownie."));
     }

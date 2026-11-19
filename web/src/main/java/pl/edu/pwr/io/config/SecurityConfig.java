@@ -41,6 +41,17 @@ public class SecurityConfig {
             "/weryfikacja",
             "/api/auth/**",
             "/api/complaints/**",
+            // Publiczny, tylko-do-odczytu endpoint z ID zgłoszeń dla filtrów mapy (WF-72)
+            "/api/community/map",
+            // Symulator systemów zewnętrznych instytucji + webhooki (S7):
+            // "zewnętrzny system urzędu" nie ma konta w portalu — uwierzytelnia się
+            // kluczami API (X-Api-Key wychodzący) na poziomie kontrolera symulatora.
+            "/external-simulator/**",
+            "/inbound/**",
+            // Otwarte statystyki, rankingi i katalog nagród (gamifikacja)
+            "/api/stats/**",
+            "/api/leaderboard/**",
+            "/api/rewards",
             "/error",
             "/v3/api-docs/**",
             "/swagger-ui/**",
@@ -119,6 +130,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests((requests) -> requests
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/moderation/**").hasAnyRole("MODERATOR", "ADMIN")
                         .requestMatchers("/api/integration/**").hasRole("INTEGRATION")
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .anyRequest().authenticated()

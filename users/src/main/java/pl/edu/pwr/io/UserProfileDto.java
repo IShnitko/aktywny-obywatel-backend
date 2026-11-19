@@ -15,5 +15,7 @@ public record UserProfileDto(
         @Schema(description = "Czy użytkownik jest zweryfikowany", example = "true")
         boolean isVerified,
         @Schema(description = "Czy użytkownik jest administratorem", example = "false")
-        boolean isAdmin
+        boolean isAdmin,
+        @Schema(description = "Czy użytkownik jest moderatorem treści społecznościowych (WF-80)", example = "false")
+        boolean isModerator
 ) {}

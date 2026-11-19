@@ -25,6 +25,7 @@ public class ComplaintsService {
 
     private final ComplaintRepository repository;
     private final ComplaintHistoryRepository historyRepository;
+    private final UrgentVoteRepository urgentVoteRepository;
     private final ApplicationEventPublisher events;
 
     @Transactional(readOnly = true)
@@ -69,6 +70,7 @@ public class ComplaintsService {
         String displayName = saved.getAddress() != null ? saved.getAddress().getDisplayName() : null;
         ComplaintCreatedEvent event = new ComplaintCreatedEvent(
                 saved.getId(),
+                saved.getUserId(),
                 saved.getCategory(),
                 displayName,
                 saved.isUrgent()
@@ -258,7 +260,7 @@ public class ComplaintsService {
 
     private ComplaintResponseDto mapToDto(Complaint complaint, boolean includeHistory) {
         List<ComplaintHistoryDto> historyList = java.util.List.of();
-        
+
         if (includeHistory) {
             historyList = historyRepository.findByComplaintIdOrderByCreatedAtDesc(complaint.getId())
                     .stream()
@@ -290,9 +292,37 @@ public class ComplaintsService {
                 complaint.getAssignedDepartment(),
                 complaint.getViewCount(),
                 complaint.isUrgent(),
+                urgentVoteRepository.countByComplaintId(complaint.getId()),
                 firstAttachmentId,
                 historyList
         );
+    }
+
+    /**
+     * Potwierdzenie / odwołanie pilności zgłoszenia przez mieszkańca (gamifikacja).
+     * Pierwsze potwierdzenie trwale oznacza zgłoszenie jako pilne; odwołanie
+     * usuwa tylko głos tego użytkownika.
+     */
+    public UrgentStatusDto setUrgentConfirmation(Long complaintId, Long userId, boolean confirmed) {
+        Complaint complaint = repository.findById(complaintId)
+                .orElseThrow(() -> new BusinessException("Zgłoszenie nie istnieje", HttpStatus.NOT_FOUND));
+
+        boolean alreadyVoted = urgentVoteRepository.existsByComplaintIdAndUserId(complaintId, userId);
+        if (confirmed && !alreadyVoted) {
+            urgentVoteRepository.save(UrgentVote.of(complaintId, userId));
+            if (!complaint.isUrgent()) {
+                complaint.setUrgent(true);
+                repository.save(complaint);
+            }
+            log.info("Complaint #{} confirmed as urgent by user {}", complaintId, userId);
+        } else if (!confirmed && alreadyVoted) {
+            urgentVoteRepository.deleteByComplaintIdAndUserId(complaintId, userId);
+            log.info("User {} withdrew urgent confirmation of complaint #{}", userId, complaintId);
+        }
+
+        long votes = urgentVoteRepository.countByComplaintId(complaintId);
+        boolean mine = urgentVoteRepository.existsByComplaintIdAndUserId(complaintId, userId);
+        return new UrgentStatusDto(complaint.isUrgent() || votes > 0, votes, mine);
     }
 
     private AddressData convertAddressDto(AddressDto addressDto) {

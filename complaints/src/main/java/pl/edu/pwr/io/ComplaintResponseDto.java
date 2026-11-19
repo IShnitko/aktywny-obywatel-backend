@@ -30,12 +30,14 @@ public record ComplaintResponseDto(
         Integer viewCount,
         @Schema(description = "Czy zgłoszenie jest pilne")
         Boolean urgent,
+        @Schema(description = "Liczba potwierdzeń pilności przez mieszkańców")
+        Long urgentVotes,
         @Schema(description = "ID pierwszego załącznika (jeśli istnieje)")
         Long firstAttachmentId,
         @Schema(description = "Historia zmian statusów")
         java.util.List<ComplaintHistoryDto> history
 ) {
     public ComplaintResponseDto(Long id, ComplaintStatus status) {
-        this(id, null, null, null, null, status, null, null, null, null, 0, false, null, null);
+        this(id, null, null, null, null, status, null, null, null, null, 0, false, 0L, null, null);
     }
 }

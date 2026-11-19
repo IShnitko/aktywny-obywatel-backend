@@ -52,7 +52,7 @@ class RoutingServiceTest {
     @DisplayName("Should route complaint to correct department (road)")
     void testRouteComplaintRoad() {
         // Arrange
-        event = new ComplaintCreatedEvent(1L, "road", "Main St 123", false);
+        event = new ComplaintCreatedEvent(1L, null, "road", "Main St 123", false);
         RouteDecision saved = new RouteDecision();
         saved.setId(1L);
         saved.setComplaintId(1L);
@@ -74,7 +74,7 @@ class RoutingServiceTest {
     @DisplayName("Should route complaint to correct department (lighting)")
     void testRouteComplaintLighting() {
         // Arrange
-        event = new ComplaintCreatedEvent(2L, "lighting", "Downtown", false);
+        event = new ComplaintCreatedEvent(2L, null, "lighting", "Downtown", false);
         RouteDecision saved = new RouteDecision();
         saved.setId(2L);
         saved.setDepartmentCode("LIGHTS");
@@ -94,7 +94,7 @@ class RoutingServiceTest {
     @DisplayName("Should route complaint to default department for unknown category")
     void testRouteComplaintDefaultCategory() {
         // Arrange
-        event = new ComplaintCreatedEvent(3L, "unknown_category", "Address", false);
+        event = new ComplaintCreatedEvent(3L, null, "unknown_category", "Address", false);
         RouteDecision saved = new RouteDecision();
         saved.setId(3L);
         saved.setDepartmentCode("GENERAL");
@@ -114,7 +114,7 @@ class RoutingServiceTest {
     @DisplayName("Should route complaint to garbage department")
     void testRouteComplaintGarbage() {
         // Arrange
-        event = new ComplaintCreatedEvent(4L, "garbage", "Street", false);
+        event = new ComplaintCreatedEvent(4L, null, "garbage", "Street", false);
         RouteDecision saved = new RouteDecision();
         saved.setId(4L);
         saved.setDepartmentCode("WASTE");

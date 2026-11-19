@@ -27,7 +27,7 @@ class FileUploadServiceTest {
     private ComplaintRepository complaintRepository;
 
     @Mock
-    private io.minio.MinioClient minioClient;
+    private pl.edu.pwr.io.storage.AttachmentStorage storage;
 
     private FileUploadService fileUploadService;
     private Complaint complaint;
@@ -37,9 +37,7 @@ class FileUploadServiceTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
 
-        fileUploadService = new FileUploadService(minioClient, fileRepository, complaintRepository);
-
-        ReflectionTestUtils.setField(fileUploadService, "bucket", "test-bucket");
+        fileUploadService = new FileUploadService(storage, fileRepository, complaintRepository);
 
         complaint = new Complaint();
         complaint.setId(1L);

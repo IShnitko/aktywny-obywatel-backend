@@ -28,6 +28,12 @@ public class User {
     private boolean isVerified;
     private boolean isAdmin;
 
+    /** Rola moderatora treści społecznościowych (WF-80). */
+    private boolean isModerator;
+
+    /** Blokada konta przez administratora (WF-24) – uniemożliwia logowanie. */
+    private boolean isBlocked;
+
     @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "profile_id", referencedColumnName = "id")
     private UserProfile userProfile;

@@ -26,7 +26,11 @@ public record ComplaintRequestDto(
          @Schema(description = "Czy zgłoszenie jest pilne", example = "false")
          Boolean urgent,
 
-         @NotNull(message = "User ID is required")
-         @Schema(description = "ID użytkownika zgłaszającego", example = "1")
+         @Schema(description = "ID autora – wypełniane wyłącznie po stronie serwera na podstawie JWT (WNF-26, OWASP A01)",
+                 example = "1", accessMode = Schema.AccessMode.READ_ONLY)
          Long userId
-) {}
+) {
+    public ComplaintRequestDto withUserId(Long serverUserId) {
+        return new ComplaintRequestDto(title(), address(), category(), description(), urgent(), serverUserId);
+    }
+}
