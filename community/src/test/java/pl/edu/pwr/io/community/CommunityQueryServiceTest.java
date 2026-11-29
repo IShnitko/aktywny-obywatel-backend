@@ -17,6 +17,8 @@ import pl.edu.pwr.io.community.initiative.InitiativeState;
 import pl.edu.pwr.io.community.initiative.Participation;
 
 import pl.edu.pwr.io.community.initiative.ParticipationRepository;
+import pl.edu.pwr.io.community.message.DiscussionMessageRepository;
+import pl.edu.pwr.io.community.moderation.ContentReportRepository;
 import pl.edu.pwr.io.community.support.SafetyAcceptanceRepository;
 
 import java.time.LocalDateTime;
@@ -48,7 +50,8 @@ class CommunityQueryServiceTest {
         initiatives = mock(InitiativeRepository.class);
         participations = mock(ParticipationRepository.class);
         service = new CommunityQueryService(consultations, votes, initiatives, participations,
-                mock(SafetyAcceptanceRepository.class));
+                mock(SafetyAcceptanceRepository.class), mock(DiscussionMessageRepository.class),
+                mock(ContentReportRepository.class));
     }
 
     @Test

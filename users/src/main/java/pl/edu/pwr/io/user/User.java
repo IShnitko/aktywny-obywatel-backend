@@ -34,6 +34,24 @@ public class User {
     /** Blokada konta przez administratora (WF-24) – uniemożliwia logowanie. */
     private boolean isBlocked;
 
+    /** Konto po anonimizacji (RODO, art. 17 – Faza 4): bez PII, tylko pjoszony
+     *  identyfikator dla spójności dyskusji i księgi punktów. */
+    @Column(name = "anonymized", nullable = false)
+    private boolean anonymized = false;
+
+    /** Poziom zaufania konta (Faza 2): EMAIL_VERIFIED | IDENTITY_VERIFIED. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "trust_level", nullable = false)
+    private TrustLevel trustLevel = TrustLevel.EMAIL_VERIFIED;
+
+    /** Identyfikator podmiotu (sub) z zewnętrznego IdP (OIDC) – null dla konta lokalnego. */
+    @Column(name = "oidc_subject")
+    private String oidcSubject;
+
+    /** Identyfikator providera OIDC (np. login.gov.pl, mobywatel) – null dla konta lokalnego. */
+    @Column(name = "oidc_provider")
+    private String oidcProvider;
+
     @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "profile_id", referencedColumnName = "id")
     private UserProfile userProfile;

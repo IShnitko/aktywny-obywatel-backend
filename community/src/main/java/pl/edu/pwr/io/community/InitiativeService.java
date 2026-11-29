@@ -60,6 +60,7 @@ public class InitiativeService {
     private final pl.edu.pwr.io.community.initiative.PledgeRepository pledges;
     private final CommunityParamsService params;
     private final ApplicationEventPublisher events;
+    private final UserDirectory userDirectory;
 
     private static final Set<InitiativeState> ACTIVE = Set.of(
             InitiativeState.PROPONOWANA, InitiativeState.ZBIERANIE_UCZESTNIKOW,
@@ -85,6 +86,12 @@ public class InitiativeService {
         }
         if (initiatives.findFirstByComplaintIdAndStateIn(complaintId, List.copyOf(ACTIVE)).isPresent()) {
             throw new BusinessException("Dla tego zgłoszenia istnieje już aktywna inicjatywa", HttpStatus.CONFLICT);
+        }
+        // Faza 2: polityka wymagania potwierdzonej tożsamości organizatora (community_config)
+        if (params.get().requireIdentityVerifiedInitiatives() && !userDirectory.isIdentityVerified(organizerId)) {
+            throw new BusinessException(
+                    "Utworzenie inicjatywy wymaga potwierdzonej tożsamości (IDENTITY_VERIFIED)",
+                    HttpStatus.FORBIDDEN);
         }
         long createdLastWeek = initiatives.countByOrganizerIdAndCreatedAtAfter(
                 organizerId, LocalDateTime.now().minusDays(7));
@@ -569,6 +576,38 @@ public class InitiativeService {
     public record PledgeEntry(Long userId, int quantity) {}
 
     public record ResourceWithPledges(Long id, String name, int quantity, List<PledgeEntry> pledges) {}
+
+    /**
+     * RODO (Faza 4): wycofanie deklaracji udziału użytkownika we WSZYSTKICH
+     * nadchodzących inicjatywach przy usuwaniu konta. Deklaracje na inicjatywy
+     * już zakończone pozostają (dane historyczne, pseudonimizowane identyfikatorem).
+     * Zwraca liczbę usuniętych deklaracji; miejsce na liście przejmuje kolejna
+     * osoba z listy rezerwowej (ten sam mechanizm co przy anulowaniu udziału).
+     */
+    public int withdrawFutureParticipations(Long userId) {
+        LocalDateTime now = LocalDateTime.now();
+        List<Participation> mine = participations.findByUserId(userId);
+        int removed = 0;
+        for (Participation participation : mine) {
+            var initiative = initiatives.findById(participation.getInitiativeId()).orElse(null);
+            boolean future = initiative != null && initiative.getStartsAt() != null
+                    && initiative.getStartsAt().isAfter(now);
+            if (future) {
+                boolean wasConfirmedGoing = !participation.isWaitlisted() && !participation.isNeedsReconfirm()
+                        && participation.getAnswer() == ParticipationAnswer.YES;
+                participations.delete(participation);
+                removed++;
+                if (wasConfirmedGoing) {
+                    promoteFromWaitlist(initiative);
+                }
+            }
+        }
+        if (removed > 0) {
+            log.info("RODO: usunięto {} deklaracji udziału w nadchodzących inicjatywach (user {})",
+                    removed, userId);
+        }
+        return removed;
+    }
 
     private void validateSchedule(LocalDateTime startsAt, long minLeadHours, long maxLeadDays) {
         LocalDateTime now = LocalDateTime.now();

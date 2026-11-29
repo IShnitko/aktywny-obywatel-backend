@@ -28,6 +28,8 @@ public class AdminCommunityController {
     private final CommunityAdminService adminService;
     private final CommunityQueryService queries;
     private final CurrentUserResolver currentUser;
+    private final pl.edu.pwr.io.common.AuditService audit;
+    private final jakarta.servlet.http.HttpServletRequest request;
 
     public record PolicyRequest(@jakarta.validation.constraints.NotNull SelfOrganizationLevel level) {}
 
@@ -42,8 +44,13 @@ public class AdminCommunityController {
     @Operation(summary = "Ustawienie poziomu samoorganizacji kategorii (WF-34)")
     public ResponseEntity<pl.edu.pwr.io.community.PolicyDto> setPolicy(@PathVariable String categoryCode,
                                                     @Valid @RequestBody PolicyRequest request) {
-        return ResponseEntity.ok(adminService.setPolicy(categoryCode, request.level(),
-                currentUser.requireUserId()));
+        pl.edu.pwr.io.community.PolicyDto updated =
+                adminService.setPolicy(categoryCode, request.level(), currentUser.requireUserId());
+        audit.record(pl.edu.pwr.io.common.AuditAction.COMMUNITY_POLICY_UPDATED,
+                currentUser.currentUserIdOrNull(), "ADMIN", "CATEGORY_POLICY", categoryCode,
+                java.util.Map.of("level", request.level().name()),
+                pl.edu.pwr.io.common.AuditService.hashIp(this.request.getRemoteAddr()));
+        return ResponseEntity.ok(updated);
     }
 
     /** Parametry modułu – zmienne bez wdrożenia (WF-81, WNF-46). */
@@ -54,9 +61,14 @@ public class AdminCommunityController {
     }
 
     @PutMapping("/params")
-    @Operation(summary = "Zmiana parametrów modułu (WF-81)")
+    @Operation(summary = "Zmiana parametrów modułu (WF-81) — audytowana")
     public ResponseEntity<CommunityParams> updateParams(@RequestBody Map<String, String> overrides) {
-        return ResponseEntity.ok(adminService.updateParams(overrides, currentUser.requireUserId()));
+        CommunityParams updated = adminService.updateParams(overrides, currentUser.requireUserId());
+        audit.record(pl.edu.pwr.io.common.AuditAction.COMMUNITY_PARAMS_UPDATED,
+                currentUser.currentUserIdOrNull(), "ADMIN", "COMMUNITY_CONFIG",
+                new java.util.LinkedHashMap<>(overrides),
+                pl.edu.pwr.io.common.AuditService.hashIp(request.getRemoteAddr()));
+        return ResponseEntity.ok(updated);
     }
 
     /** Statystyki modułu (WF-82). */

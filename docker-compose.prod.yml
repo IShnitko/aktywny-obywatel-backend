@@ -1,0 +1,183 @@
+# =============================================================================
+# PRODUKCJA (Faza 6): docker-compose.prod.yml
+#
+# Uruchomienie:
+#   1) cp .env.prod.example .env.prod  i uzupełnij wartości (sekrety NIE trafiają do gita)
+#   2) ./docker/prod/gen-certs.sh      (lub podmień na własne certyfikaty TLS w docker/prod/certs)
+#   3) docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Skład: nginx/frontend (TLS 1.2+/1.3, non-root) -> app (profil prod, HTTP wewnątrz
+# sieci) -> PostgreSQL 16 + automatyczny backup (pg_dump + rotacja), MinIO (S3,
+# trwały magazyn zdjęć — bez lokalnego dysku), clamav (fail-closed skaner),
+# opcjonalny Redis (profile: ["redis"]).
+#
+# Wszystkie sekrety przychodzą z .env.prod (env_file); plik obowiązkowy w runtime,
+# ale `docker compose config` waliduje się także bez niego (required: false).
+# =============================================================================
+services:
+
+  postgres:
+    image: postgres:16
+    container_name: aktywny-prod-postgres
+    restart: unless-stopped
+    env_file:
+      - path: .env.prod
+        required: false
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    # Port 5432 NIE jest publikowany — baza dostępna tylko wewnątrz sieci compose
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER:-postgres}\" -d \"$${POSTGRES_DB:-aktywny_obywatel}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Automatyczny backup: pg_dump (custom format, skompresowany) co BACKUP_INTERVAL_SECONDS
+  # z rotacją BACKUP_RETENTION_DAYS. Katalog ./backups na hoście (dowolny wolumen/NAS).
+  postgres-backup:
+    image: postgres:16
+    container_name: aktywny-prod-postgres-backup
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - path: .env.prod
+        required: false
+    environment:
+      PGHOST: postgres
+      BACKUP_DIR: /backups
+    volumes:
+      - ./backups:/backups
+      - ./docker/prod/pg-backup.sh:/usr/local/bin/pg-backup.sh:ro
+    entrypoint: ["bash", "/usr/local/bin/pg-backup.sh"]
+
+  minio:
+    image: minio/minio:latest
+    container_name: aktywny-prod-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    env_file:
+      - path: .env.prod
+        required: false
+    volumes:
+      - minio_data:/data
+    # 9000 = S3 API (tylko wewnętrznie), 9001 = konsola (opcjonalnie wystaw)
+    ports:
+      - "9001:9001"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9000/minio/health/live || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  # Jednorazowe utworzenie bucketa (idempotentnie: --ignore-existing)
+  minio-init:
+    image: minio/mc:latest
+    container_name: aktywny-prod-minio-init
+    depends_on:
+      - minio
+    env_file:
+      - path: .env.prod
+        required: false
+    environment:
+      MINIO_ENDPOINT: http://minio:9000
+    entrypoint: >
+      /bin/sh -c "
+      echo 'Czekam na MinIO...';
+      for i in $$(seq 1 30); do
+        mc alias set ao \"$$MINIO_ENDPOINT\" \"$$MINIO_ROOT_USER\" \"$$MINIO_ROOT_PASSWORD\" && break;
+        sleep 2;
+      done;
+      mc mb --ignore-existing ao/${MINIO_BUCKET:-complaints-attachments};
+      echo 'Bucket gotowy'"
+
+  # Faza 2: fail-closed skaner antywirusowy (MALWARE_SCANNER_MODE=clamav).
+  # Usunięcie tej usługi = uploady przestaną działać (to jest zamierzone).
+  clamav:
+    image: clamav/clamav:latest
+    container_name: aktywny-prod-clamav
+    restart: unless-stopped
+    volumes:
+      - clamav_data:/var/lib/clamav
+
+  # Faza 6 (opcjonalnie): Redis dla rate-limitera przy wielu instancjach backendu.
+  # Włącz: docker compose -f docker-compose.prod.yml --profile redis up -d
+  # + SECURITY_RATE_LIMIT_STORE=redis w .env.prod.
+  redis:
+    image: redis:7-alpine
+    container_name: aktywny-prod-redis
+    restart: unless-stopped
+    profiles: ["redis"]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: aktywny-obywatel-backend:prod
+    container_name: aktywny-prod-app
+    restart: unless-stopped
+    env_file:
+      - path: .env.prod
+        required: false
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-aktywny_obywatel}
+      # Faza 6: TLS kończy nginx (frontend) — backend po HTTP wewnątrz sieci
+      SERVER_SSL_ENABLED: "false"
+      MINIO_ENABLED: "true"
+      MINIO_URL: http://minio:9000
+      MALWARE_SCANNER_MODE: clamav
+      CLAMAV_HOST: clamav
+      # Actuator na osobnym porcie (nieopublikowany na zewnątrz)
+      MANAGEMENT_SERVER_PORT: "9090"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+      clamav:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9090/actuator/health/readiness || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+      retries: 5
+
+  frontend:
+    build:
+      context: ../aktywny-obywatel-frontend
+      dockerfile: Dockerfile
+    image: aktywny-obywatel-frontend:prod
+    container_name: aktywny-prod-frontend
+    restart: unless-stopped
+    # TLS 1.2+/1.3 + gzip (+ brotli — patrz docker/prod/nginx-server.conf)
+    ports:
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - ../aktywny-obywatel-frontend/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./docker/prod/nginx-server.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/prod/certs:/etc/nginx/certs:ro
+    depends_on:
+      - app
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  postgres_data:
+  minio_data:
+  clamav_data:
+  redis_data:

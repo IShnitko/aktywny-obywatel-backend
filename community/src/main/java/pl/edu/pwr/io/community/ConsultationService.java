@@ -44,6 +44,7 @@ public class ConsultationService {
     private final CommunityParamsService params;
     private final DiscussionMessageRepository messages;
     private final ApplicationEventPublisher events;
+    private final UserDirectory userDirectory;
 
     /** Start konsultacji po utworzeniu zgłoszenia (WF-35); wywoływane z koordynatora zdarzeń. */
     public void startForComplaint(ComplaintCreatedEvent event) {
@@ -111,6 +112,12 @@ public class ConsultationService {
             throw new BusinessException(
                     "Samoorganizacja dla tego zgłoszenia została zablokowana po sprzeciwie instytucji",
                     org.springframework.http.HttpStatus.CONFLICT);
+        }
+        // Faza 2: polityka wymagania potwierdzonej tożsamości (community_config)
+        if (params.get().requireIdentityVerifiedVotes() && !userDirectory.isIdentityVerified(userId)) {
+            throw new BusinessException(
+                    "Głosowanie wymaga potwierdzonej tożsamości (IDENTITY_VERIFIED)",
+                    org.springframework.http.HttpStatus.FORBIDDEN);
         }
 
         ConsultationVote existing = votes.findByConsultationIdAndUserId(consultation.getId(), userId).orElse(null);

@@ -88,6 +88,34 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
+        <!-- Faza 6: observability — Actuator (health/liveness/readiness) + Prometheus.
+             Registry LEGACY (simpleclient): nowy klient prometheus-metrics rezerwuje
+             sufiks _created (OpenMetrics) i nazwę complaints.created.total eksportuje
+             jako complaints_total — z simpleclient nazwy są dokładne (complaints_created_total). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus-simpleclient</artifactId>
+        </dependency>
+        <!-- Faza 6: strukturalne logowanie JSON w profilu prod (logback-spring.xml) -->
+        <dependency>
+            <groupId>net.logstash.logback</groupId>
+            <artifactId>logstash-logback-encoder</artifactId>
+            <version>8.1</version>
+        </dependency>
+        <!-- Faza 2: gotowość na e-ID (OIDC: Login.gov.pl / mObywatel / Nasz Wrocław) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-client</artifactId>
+        </dependency>
+        <!-- Faza 2: opcjonalny adapter Redis dla rate-limitera (security.rate-limit.store=redis) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>

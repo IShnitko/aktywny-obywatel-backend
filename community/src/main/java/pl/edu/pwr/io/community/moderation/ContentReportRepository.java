@@ -13,6 +13,9 @@ public interface ContentReportRepository extends JpaRepository<ContentReport, Lo
 
     long countByReporterIdAndCreatedAtAfter(Long reporterId, LocalDateTime after);
 
+    /** Eksport danych użytkownika (RODO art. 20, Faza 4). */
+    List<ContentReport> findByReporterId(Long reporterId);
+
     /** Liczba różnych zgłaszających dla danej wiadomości (WF-76). */
     @Query("select count(distinct r.reporterId) from ContentReport r where r.messageId = :messageId")
     long countDistinctReportersForMessage(@Param("messageId") Long messageId);

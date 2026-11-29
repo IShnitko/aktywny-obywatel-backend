@@ -3,6 +3,7 @@ package pl.edu.pwr.io.controller.admin;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -30,9 +31,11 @@ public class AdminComplaintController {
     private final ComplaintsService complaintsService;
     private final AuthService authService;
     private final FileUploadService fileUploadService;
+    private final pl.edu.pwr.io.common.AuditService audit;
+    private final pl.edu.pwr.io.controller.CurrentUserResolver currentUser;
 
     @GetMapping
-    @Operation(summary = "Pobranie wszystkich zgłoszeń z danymi autorów")
+    @Operation(summary = "Pobranie wszystkich zgłoszeń z danymi autorów (włącznie z archiwum retencji)")
     public ResponseEntity<PagedResponseDto<AdminComplaintResponseDto>> getAll(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
@@ -41,7 +44,8 @@ public class AdminComplaintController {
             @RequestParam(defaultValue = "desc") String sortOrder
     ) {
         Sort.Direction direction = "asc".equalsIgnoreCase(sortOrder) ? Sort.Direction.ASC : Sort.Direction.DESC;
-        PagedResponseDto<ComplaintResponseDto> paged = complaintsService.getAll(status, search, PageRequest.of(page, size, Sort.by(direction, "createdAt")));
+        PagedResponseDto<ComplaintResponseDto> paged = complaintsService.getAll(status, search,
+                PageRequest.of(page, size, Sort.by(direction, "createdAt")), true);
         List<AdminComplaintResponseDto> result = paged.content().stream().map(complaint -> {
             UserProfileDto author = null;
             try {
@@ -71,14 +75,22 @@ public class AdminComplaintController {
     }
 
     @GetMapping("/export")
-    @Operation(summary = "Eksport zgłoszeń do CSV")
+    @Operation(summary = "Eksport zgłoszeń do CSV (zawiera dane osobowe — audytowany, RODO)")
     public ResponseEntity<byte[]> exportToCsv(
+            HttpServletRequest httpRequest,
             @RequestParam(required = false) ComplaintStatus status,
             @RequestParam(required = false) String search) {
-        
-        PagedResponseDto<ComplaintResponseDto> paged = complaintsService.getAll(status, search, PageRequest.of(0, 10000, Sort.by(Sort.Direction.DESC, "createdAt")));
-        
+
+        PagedResponseDto<ComplaintResponseDto> paged = complaintsService.getAll(status, search, PageRequest.of(0, 10000, Sort.by(Sort.Direction.DESC, "createdAt")), true);
+
         List<ComplaintResponseDto> filtered = paged.content();
+
+        // Faza 4 (audyt/RODO): eksport CSV zawiera dane osobowe — każdy eksport jest rejestrowany.
+        audit.record(pl.edu.pwr.io.common.AuditAction.COMPLAINTS_CSV_EXPORTED,
+                currentUser.currentUserIdOrNull(), "ADMIN", "COMPLAINT",
+                java.util.Map.of("rows", filtered.size(),
+                        "statusFilter", String.valueOf(status)),
+                pl.edu.pwr.io.common.AuditService.hashIp(httpRequest.getRemoteAddr()));
 
         StringBuilder csvBuilder = new StringBuilder();
         // Add UTF-8 BOM so Excel opens it correctly

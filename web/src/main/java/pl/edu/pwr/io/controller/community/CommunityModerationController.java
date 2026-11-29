@@ -32,6 +32,8 @@ public class CommunityModerationController {
     private final CommunityAdminService adminService;
     private final CommunityQueryService queries;
     private final CurrentUserResolver currentUser;
+    private final pl.edu.pwr.io.common.AuditService audit;
+    private final jakarta.servlet.http.HttpServletRequest request;
 
     public record ResolveRequest(@NotBlank String action, String note) {}
 
@@ -47,6 +49,13 @@ public class CommunityModerationController {
 
     public record MessageActionRequest(@NotBlank String reason) {}
 
+    private void audit(pl.edu.pwr.io.common.AuditAction action, String targetType, Long targetId,
+                       String note) {
+        audit.record(action, currentUser.currentUserIdOrNull(), "MODERATOR", targetType, targetId,
+                note == null ? null : java.util.Map.of("note", note),
+                pl.edu.pwr.io.common.AuditService.hashIp(request.getRemoteAddr()));
+    }
+
     /** Kolejka zgłoszonych treści (WF-77) — wzbogacona o kontekst wiadomości. */
     @GetMapping("/queue")
     @Operation(summary = "Kolejka zgłoszonych treści (WF-77)")
@@ -60,6 +69,7 @@ public class CommunityModerationController {
     public ResponseEntity<?> hideMessage(@PathVariable Long messageId,
                                          @Valid @RequestBody MessageActionRequest request) {
         moderationService.hideMessage(messageId, currentUser.requireUserId(), request.reason());
+        audit(pl.edu.pwr.io.common.AuditAction.MODERATION_HIDE, "MESSAGE", messageId, request.reason());
         return ResponseEntity.noContent().build();
     }
 
@@ -69,6 +79,7 @@ public class CommunityModerationController {
     public ResponseEntity<?> showMessage(@PathVariable Long messageId,
                                          @Valid @RequestBody MessageActionRequest request) {
         moderationService.showMessage(messageId, currentUser.requireUserId(), request.reason());
+        audit(pl.edu.pwr.io.common.AuditAction.MODERATION_RESTORE, "MESSAGE", messageId, request.reason());
         return ResponseEntity.noContent().build();
     }
 
@@ -78,6 +89,12 @@ public class CommunityModerationController {
     public ResponseEntity<?> resolve(@PathVariable Long reportId, @Valid @RequestBody ResolveRequest request) {
         moderationService.resolveReport(reportId, currentUser.requireUserId(),
                 request.action(), request.note());
+        pl.edu.pwr.io.common.AuditAction auditedAction = switch (request.action()) {
+            case "DELETE" -> pl.edu.pwr.io.common.AuditAction.MODERATION_DELETE;
+            case "HIDE" -> pl.edu.pwr.io.common.AuditAction.MODERATION_HIDE;
+            default -> pl.edu.pwr.io.common.AuditAction.MODERATION_RESTORE;
+        };
+        audit(auditedAction, "CONTENT_REPORT", reportId, request.note());
         return ResponseEntity.noContent().build();
     }
 
@@ -86,6 +103,8 @@ public class CommunityModerationController {
     @Operation(summary = "Blokada użytkownika na czas lub bezterminowo (WF-78)")
     public ResponseEntity<?> ban(@Valid @RequestBody BanRequest request) {
         moderationService.ban(request.userId(), request.until(), request.reason(), currentUser.requireUserId());
+        audit(pl.edu.pwr.io.common.AuditAction.MODERATION_BAN, "USER", request.userId(),
+                request.reason() + (request.until() == null ? " (bezterminowo)" : " do " + request.until()));
         return ResponseEntity.noContent().build();
     }
 
@@ -93,6 +112,7 @@ public class CommunityModerationController {
     @Operation(summary = "Zdjęcie blokady (WF-78)")
     public ResponseEntity<?> unban(@PathVariable Long userId) {
         moderationService.unban(userId, currentUser.requireUserId(), "Blokada zdjęta przez moderatora");
+        audit(pl.edu.pwr.io.common.AuditAction.MODERATION_UNBAN, "USER", userId, null);
         return ResponseEntity.noContent().build();
     }
 
@@ -108,6 +128,7 @@ public class CommunityModerationController {
     @Operation(summary = "Akceptacja kwalifikacji przez moderatora (WF-38)")
     public ResponseEntity<?> acceptQualification(@PathVariable Long complaintId) {
         adminService.acceptQualification(complaintId, currentUser.requireUserId());
+        audit(pl.edu.pwr.io.common.AuditAction.MODERATION_QUALIFICATION_ACCEPT, "COMPLAINT", complaintId, null);
         return ResponseEntity.noContent().build();
     }
 
@@ -118,6 +139,8 @@ public class CommunityModerationController {
                                                    @Valid @RequestBody QualificationOverrideRequest request) {
         adminService.overrideQualification(complaintId, request.approved(), request.reason(),
                 currentUser.requireUserId());
+        audit(pl.edu.pwr.io.common.AuditAction.MODERATION_QUALIFICATION_OVERRIDE, "COMPLAINT", complaintId,
+                (request.approved() ? "APPROVED: " : "REJECTED: ") + request.reason());
         return ResponseEntity.noContent().build();
     }
 
@@ -127,6 +150,8 @@ public class CommunityModerationController {
     public ResponseEntity<?> decideLevel(@PathVariable Long complaintId,
                                          @Valid @RequestBody LevelRequest request) {
         adminService.decideLevel(complaintId, request.level(), currentUser.requireUserId());
+        audit(pl.edu.pwr.io.common.AuditAction.MODERATION_LEVEL_DECISION, "COMPLAINT", complaintId,
+                request.level().name());
         return ResponseEntity.noContent().build();
     }
 
@@ -136,6 +161,8 @@ public class CommunityModerationController {
     public ResponseEntity<?> initiativeDecision(@PathVariable Long initiativeId,
                                                 @Valid @RequestBody InitiativeDecisionRequest request) {
         initiativeService.moderatorDecision(initiativeId, request.accept(), request.reason());
+        audit(pl.edu.pwr.io.common.AuditAction.MODERATION_INITIATIVE_DECISION, "INITIATIVE", initiativeId,
+                (request.accept() ? "ACCEPTED: " : "REJECTED: ") + request.reason());
         return ResponseEntity.noContent().build();
     }
 
@@ -146,6 +173,8 @@ public class CommunityModerationController {
                                             @Valid @RequestBody InitiativeDecisionRequest request) {
         initiativeService.moderatorResolveReport(initiativeId, request.accept(), request.reason(),
                 currentUser.requireUserId());
+        audit(pl.edu.pwr.io.common.AuditAction.MODERATION_REPORT_DECISION, "INITIATIVE", initiativeId,
+                (request.accept() ? "REPORT_ACCEPTED: " : "REPORT_REJECTED: ") + request.reason());
         return ResponseEntity.noContent().build();
     }
 

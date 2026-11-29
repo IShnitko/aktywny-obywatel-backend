@@ -17,6 +17,8 @@ import pl.edu.pwr.io.community.initiative.InitiativeState;
 import pl.edu.pwr.io.community.initiative.Participation;
 import pl.edu.pwr.io.community.ParticipationAnswer;
 import pl.edu.pwr.io.community.initiative.ParticipationRepository;
+import pl.edu.pwr.io.community.message.DiscussionMessageRepository;
+import pl.edu.pwr.io.community.moderation.ContentReportRepository;
 import pl.edu.pwr.io.community.support.SafetyAcceptanceRepository;
 
 import java.time.LocalDateTime;
@@ -42,6 +44,8 @@ public class CommunityQueryService {
     private final InitiativeRepository initiatives;
     private final ParticipationRepository participations;
     private final SafetyAcceptanceRepository safetyAcceptances;
+    private final DiscussionMessageRepository messages;
+    private final ContentReportRepository contentReports;
 
     /** Stan kwalifikacji zgłoszenia widoczny także dla gościa (WF-39) – bez listy uczestników. */
     public QualificationStatusDto qualification(Long complaintId) {
@@ -150,6 +154,41 @@ public class CommunityQueryService {
                 participations.count());
     }
 
+    /**
+     * RODO — przenośność danych (art. 20, Faza 4): wszystkie treści i aktywności
+     * użytkownika w module community do eksportu /api/me/data-export.
+     * Wiadomości usunięte (softDelete) zawierają wyłącznie znacznik usunięcia —
+     * treść już nie istnieje, więc nie trafia do eksportu.
+     */
+    public UserDataExport exportUserData(Long userId) {
+        List<MessageExport> messageList = messages.findByAuthorId(userId).stream()
+                .map(m -> new MessageExport(m.getId(), m.getComplaintId(), m.getType() == null ? null : m.getType().name(),
+                        m.isDeleted() ? null : m.getContent(), m.isDeleted(), m.isHidden(),
+                        m.isEdited(), m.getCreatedAt()))
+                .toList();
+        List<ParticipationExport> participationList = participations.findByUserId(userId).stream()
+                .map(p -> new ParticipationExport(p.getInitiativeId(), p.getAnswer() == null ? null : p.getAnswer().name(),
+                        p.isWaitlisted(), p.isNeedsReconfirm(), p.getDeclaredAt()))
+                .toList();
+        List<VoteExport> voteList = votes.findByUserId(userId).stream()
+                .map(v -> new VoteExport(v.getConsultationId(), v.getOption() == null ? null : v.getOption().name(),
+                        v.getVotedAt()))
+                .toList();
+        List<ReportExport> reportList = contentReports.findByReporterId(userId).stream()
+                .map(r -> new ReportExport(r.getId(), r.getTarget() == null ? null : r.getTarget().name(),
+                        r.getMessageId(), r.getInitiativeId(), r.getReason(),
+                        r.getStatus() == null ? null : r.getStatus().name(), r.getCreatedAt()))
+                .toList();
+        List<SafetyAcceptanceExport> safetyList = safetyAcceptances.findByUserId(userId).stream()
+                .map(a -> new SafetyAcceptanceExport(a.getRulesVersion(), a.getAcceptedAt()))
+                .toList();
+        List<OrganizedInitiativeExport> organizedList = initiatives.findByOrganizerId(userId).stream()
+                .map(i -> new OrganizedInitiativeExport(i.getId(), i.getComplaintId(), i.getTitle(),
+                        i.getState() == null ? null : i.getState().name(), i.getStartsAt()))
+                .toList();
+        return new UserDataExport(messageList, participationList, voteList, reportList, safetyList, organizedList);
+    }
+
     private VoteCounts voteCounts(Consultation consultation) {
         return new VoteCounts(
                 votes.countByConsultationIdAndOption(consultation.getId(), VoteOption.POSSIBLE_BY_RESIDENTS),
@@ -190,4 +229,29 @@ public class CommunityQueryService {
 
     public record CommunityStats(long consultations, long initiatives, long activeInitiatives,
                                  long participations) {}
+
+    /* ===== Eksport danych użytkownika (RODO art. 20, Faza 4) ===== */
+
+    public record MessageExport(Long id, Long complaintId, String type, String content,
+                                boolean deleted, boolean hidden, boolean edited, LocalDateTime createdAt) {}
+
+    public record ParticipationExport(Long initiativeId, String answer, boolean waitlisted,
+                                      boolean needsReconfirm, LocalDateTime declaredAt) {}
+
+    public record VoteExport(Long consultationId, String option, LocalDateTime votedAt) {}
+
+    public record ReportExport(Long id, String target, Long messageId, Long initiativeId,
+                               String reason, String status, LocalDateTime createdAt) {}
+
+    public record SafetyAcceptanceExport(String rulesVersion, LocalDateTime acceptedAt) {}
+
+    public record OrganizedInitiativeExport(Long id, Long complaintId, String title,
+                                            String state, LocalDateTime startsAt) {}
+
+    public record UserDataExport(List<MessageExport> messages,
+                                 List<ParticipationExport> participations,
+                                 List<VoteExport> consultationVotes,
+                                 List<ReportExport> contentReports,
+                                 List<SafetyAcceptanceExport> safetyAcceptances,
+                                 List<OrganizedInitiativeExport> organizedInitiatives) {}
 }

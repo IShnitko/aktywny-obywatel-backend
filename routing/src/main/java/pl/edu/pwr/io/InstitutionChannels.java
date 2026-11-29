@@ -39,8 +39,12 @@ public final class InstitutionChannels {
     public static final Spec MPK = new Spec(
             "MPK", "Miejskie Przedsiębiorstwo Komunikacyjne we Wrocławiu",
             Channel.EMAIL, "mpk-int-key-2026");
+    /** Faza 5: instytucja Open311 GeoReport v2 (otwarty standard service requests). */
+    public static final Spec WRO311 = new Spec(
+            "WRO-311", "Wrocław Geoportal 311 (Open311)",
+            Channel.REST_PUSH, "wro311-int-key-2026");
 
-    public static final List<Spec> ALL = List.of(ZDIUM, ZZM, MPWIK, EKOSYSTEM, SM, MPK);
+    public static final List<Spec> ALL = List.of(ZDIUM, ZZM, MPWIK, EKOSYSTEM, SM, MPK, WRO311);
 
     private InstitutionChannels() {}
 

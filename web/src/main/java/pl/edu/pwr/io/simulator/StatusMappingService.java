@@ -68,6 +68,25 @@ public class StatusMappingService {
         mpk.put("WYKONANO", "RESOLVED");
         all.put("MPK", mpk);
 
+        // WRO-311 — Geoportal Wrocławia, adapter Open311 GeoReport v2 (Faza 5):
+        // statusy kanoniczne Open311 (open/closed) + polskie kody rozszerzone urzędu
+        Map<String, String> wro311 = new LinkedHashMap<>();
+        wro311.put("open", "IN_PROGRESS");
+        wro311.put("closed", "RESOLVED");
+        wro311.put("OPEN", "IN_PROGRESS");
+        wro311.put("CLOSED", "RESOLVED");
+        wro311.put("W_PRZYGOTOWANIU", "ROUTED");
+        all.put("WRO-311", wro311);
+
+        // Ogólny słownik Open311 GeoReport v2 — fallback dla instytucji adaptowanych
+        // do standardu, bez własnego słownika (Faza 5: polling service requests)
+        Map<String, String> open311 = new LinkedHashMap<>();
+        open311.put("open", "IN_PROGRESS");
+        open311.put("closed", "RESOLVED");
+        open311.put("OPEN", "IN_PROGRESS");
+        open311.put("CLOSED", "RESOLVED");
+        all.put("OPEN311", open311);
+
         return all;
     }
 

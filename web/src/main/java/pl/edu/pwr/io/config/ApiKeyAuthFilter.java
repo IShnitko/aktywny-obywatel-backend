@@ -25,7 +25,8 @@ import java.util.List;
 public class ApiKeyAuthFilter extends OncePerRequestFilter {
 
     private static final String HEADER = "X-Api-Key";
-    private static final String PATH_PREFIX = "/api/integration";
+    /** Prefiksy ścieżek integracyjnych (klucz API): /api/integration + /api/v1/integration (Faza 5). */
+    private static final String[] PATH_PREFIXES = {"/api/integration", "/api/v1/integration"};
     /** Nazwa wydziału ustalona na podstawie klucza - odczytywana w kontrolerze. */
     public static final String ATTR_DEPARTMENT = "integration.department";
 
@@ -39,7 +40,7 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
         String path = request.getRequestURI();
-        if (path != null && path.startsWith(PATH_PREFIX)) {
+        if (path != null && startsWithAny(path, PATH_PREFIXES)) {
             String provided = request.getHeader(HEADER);
             Department dept = routingAdminService.findByApiKey(provided);
             if (dept == null) {
@@ -56,5 +57,14 @@ public class ApiKeyAuthFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(auth);
         }
         chain.doFilter(request, response);
+    }
+
+    private static boolean startsWithAny(String path, String... prefixes) {
+        for (String prefix : prefixes) {
+            if (path.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

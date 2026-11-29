@@ -40,6 +40,13 @@ public class Complaint {
 
     private String assignedDepartment;
 
+    /** Retencja danych (Faza 4): zgłoszenie RESOLVED po N dniach trafia do archiwum. */
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean archived = false;
+
+    /** Moment archiwizacji (retencja, Faza 4) — punkt odliczania dla anonimizacji. */
+    private LocalDateTime archivedAt;
+
     @Column(nullable = false, columnDefinition = "integer default 0")
     private int viewCount = 0;
 

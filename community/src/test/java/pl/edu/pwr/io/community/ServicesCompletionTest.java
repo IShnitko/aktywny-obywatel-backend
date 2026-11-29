@@ -71,7 +71,8 @@ class ServicesCompletionTest {
         params = mock(CommunityParamsService.class);
         events = mock(ApplicationEventPublisher.class);
         consultationService = new ConsultationService(consultations, votes, policies, params,
-                mock(pl.edu.pwr.io.community.message.DiscussionMessageRepository.class), events);
+                mock(pl.edu.pwr.io.community.message.DiscussionMessageRepository.class), events,
+                mock(UserDirectory.class));
         when(params.get()).thenReturn(CommunityParams.defaults());
     }
 
@@ -235,7 +236,7 @@ class ServicesCompletionTest {
         InitiativeService service = new InitiativeService(initiatives, participations,
                 mock(CompletionReportRepository.class), mock(VerificationRepository.class),
                 consultations, mock(SafetyAcceptanceRepository.class), resources, pledges,
-                params, events);
+                params, events, mock(UserDirectory.class));
 
         Initiative initiative = new Initiative();
         initiative.setId(5L);

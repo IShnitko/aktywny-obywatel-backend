@@ -4,6 +4,10 @@ target/
 !**/src/test/**/target/
 .kotlin
 .env
+.env.prod
+backups/
+docker/prod/certs/
+*.dump
 config/firebase-credentials.json
 
 ### IntelliJ IDEA ###

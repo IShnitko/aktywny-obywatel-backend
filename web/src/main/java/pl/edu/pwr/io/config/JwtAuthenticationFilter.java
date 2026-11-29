@@ -15,6 +15,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
+/**
+ * Uwierzytelnianie żądań REST (Faza 2): access token (JWT) odczytywany jest
+ * z ciasteczka HttpOnly ao_access; nagłówek Authorization: Bearer pozostaje
+ * jako ścieżka pomocnicza (Swagger, integracje CLI) – token nigdy nie jest
+ * już przechowywany w localStorage przeglądarki.
+ */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -30,13 +36,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, @NotNull HttpServletResponse response, @NotNull FilterChain filterChain)
             throws ServletException, IOException {
-        String authHeader = request.getHeader("Authorization");
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+        String jwt = resolveToken(request);
+        if (jwt == null) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        String jwt = authHeader.substring(7);
         String email;
         try {
             email = jwtService.extractSubject(jwt);
@@ -56,5 +61,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    /** Ciasteczko sesji ma pierwszeństwo; nagłówek Bearer pozostaje wstecznie zgodny. */
+    private String resolveToken(HttpServletRequest request) {
+        String cookieToken = AuthCookieService.cookieValue(request, AuthCookieService.ACCESS_COOKIE);
+        if (cookieToken != null) {
+            return cookieToken;
+        }
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            return authHeader.substring(7);
+        }
+        return null;
     }
 }

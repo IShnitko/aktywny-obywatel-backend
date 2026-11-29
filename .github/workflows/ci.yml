@@ -11,22 +11,97 @@ on:
       - develop
 
 jobs:
-  build:
+  # Faza 6: scan sekretów (Gitleaks, pełna historia)
+  secrets:
     runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Faza 6: gate licencji zależności Maven — bloka GPL/AGPL (viral),
+  # czystość licencyjna dla komercyjnego wykorzystania
+  license:
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v3
+        uses: actions/setup-java@v4
         with:
           java-version: '21'
           distribution: 'temurin'
           cache: maven
 
-      - name: Build with Maven
-        run: mvn clean verify
+      - name: Generate third-party license report
+        run: mvn -B org.codehaus.mojo:license-maven-plugin:2.6.0:aggregate-add-third-party -Dlicense.skipAddThirdParty=false
 
-      - name: Build Docker Image
-        run: docker compose build app
+      - name: Fail on viral licenses (GPL / AGPL; LGPL i GPL w/ CPE dozwolone)
+        run: |
+          FILE=target/generated-sources/license/THIRD-PARTY.txt
+          test -f "$FILE" || { echo "Brak raportu licencji: $FILE"; exit 1; }
+          # Dozwolone wyjatki: LGPL (skrot/spelled + historyczna nazwa "Library"),
+          # GPL z Classpath Exception ("GPL2 w/ CPE" — dual-license API Jakarta EE).
+          EXCLUDE='lesser general public|library general public|w/ CPE|classpath exception'
+          ABBR=$(grep -Ein "AGPL|(^|[^A-Za-z])GPL" "$FILE" | grep -Eiv "$EXCLUDE" || true)
+          SPELLED=$(grep -Ei "general public license" "$FILE" | grep -Eiv "$EXCLUDE" || true)
+          if [ -n "$ABBR" ] || [ -n "$SPELLED" ]; then
+            echo "=== NARUSZENIE GATE LICENCJI (GPL/AGPL) ==="
+            printf '%s\n' "$ABBR" "$SPELLED"
+            exit 1
+          fi
+          echo "Gate licencji OK — brak GPL/AGPL w $(grep -c '^' "$FILE") zależnościach"
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      # ModularityTest + JaCoCo + pełny zestaw testów
+      - name: Build and verify with Maven
+        run: mvn -B clean verify
+
+  # Faza 6: obraz produkcyjny + Trivy (vulnerability/secret/misconfig)
+  docker:
+    runs-on: ubuntu-latest
+    needs: [build]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t aktywny-obywatel-backend:ci .
+
+      - name: Trivy image scan (CRITICAL = fail)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: aktywny-obywatel-backend:ci
+          format: table
+          vuln-type: os,library
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Trivy repository scan (CRITICAL = fail)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'

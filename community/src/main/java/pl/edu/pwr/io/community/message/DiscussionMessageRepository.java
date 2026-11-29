@@ -27,4 +27,7 @@ public interface DiscussionMessageRepository extends JpaRepository<DiscussionMes
     List<DiscussionMessage> findByComplaintIdAndPinnedTrue(Long complaintId);
 
     List<DiscussionMessage> findByComplaintId(Long complaintId);
+
+    /** Eksport danych użytkownika (RODO art. 20, Faza 4). */
+    List<DiscussionMessage> findByAuthorId(Long authorId);
 }

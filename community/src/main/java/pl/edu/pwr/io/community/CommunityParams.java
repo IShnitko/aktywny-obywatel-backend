@@ -19,7 +19,9 @@ public record CommunityParams(
         long limitInitiativesPerWeek,
         long limitReportsPerDay,
         long reminderLeadHours,
-        String safetyRulesVersion
+        String safetyRulesVersion,
+        boolean requireIdentityVerifiedVotes,
+        boolean requireIdentityVerifiedInitiatives
 ) {
 
     public static CommunityParams defaults() {
@@ -27,7 +29,8 @@ public record CommunityParams(
                 72, 5, 60,
                 24, 60, 4,
                 10, 3, 20,
-                24, "1.0");
+                24, "1.0",
+                false, false);
     }
 
     public static CommunityParams fromMap(Map<String, String> overrides) {
@@ -44,7 +47,9 @@ public record CommunityParams(
                 parse(o, "limitInitiativesPerWeek", defaults.limitInitiativesPerWeek()),
                 parse(o, "limitReportsPerDay", defaults.limitReportsPerDay()),
                 parse(o, "reminderLeadHours", defaults.reminderLeadHours()),
-                o.getOrDefault("safetyRulesVersion", defaults.safetyRulesVersion())
+                o.getOrDefault("safetyRulesVersion", defaults.safetyRulesVersion()),
+                parseBoolean(o, "requireIdentityVerifiedVotes", defaults.requireIdentityVerifiedVotes()),
+                parseBoolean(o, "requireIdentityVerifiedInitiatives", defaults.requireIdentityVerifiedInitiatives())
         );
     }
 
@@ -61,6 +66,8 @@ public record CommunityParams(
         m.put("limitReportsPerDay", String.valueOf(limitReportsPerDay));
         m.put("reminderLeadHours", String.valueOf(reminderLeadHours));
         m.put("safetyRulesVersion", safetyRulesVersion);
+        m.put("requireIdentityVerifiedVotes", String.valueOf(requireIdentityVerifiedVotes));
+        m.put("requireIdentityVerifiedInitiatives", String.valueOf(requireIdentityVerifiedInitiatives));
         return m;
     }
 
@@ -70,5 +77,16 @@ public record CommunityParams(
         } catch (NumberFormatException ex) {
             return fallback;
         }
+    }
+
+    private static boolean parseBoolean(Map<String, String> o, String key, boolean fallback) {
+        String value = o.getOrDefault(key, String.valueOf(fallback));
+        if ("true".equalsIgnoreCase(value.trim())) {
+            return true;
+        }
+        if ("false".equalsIgnoreCase(value.trim())) {
+            return false;
+        }
+        return fallback;
     }
 }

@@ -22,6 +22,7 @@ public class RoutingAdminService {
 
     private final DepartmentRepository departmentRepository;
     private final RoutingRuleRepository ruleRepository;
+    private final InstitutionCredentialsCipher credentialsCipher;
     private final BCryptPasswordEncoder keyEncoder = new BCryptPasswordEncoder(10);
 
     /* ===================== WYDZIAŁY ===================== */
@@ -90,6 +91,44 @@ public class RoutingAdminService {
             }
         }
         return null;
+    }
+
+    /* ===================== DANE UWIERZYTELNIAJĄCE WYCHODZĄCE (Faza 2) ===================== */
+
+    /**
+     * Zapisuje sekret wychodzący instytucji ZASZYFROWANY AES-256-GCM.
+     * Surowa wartość nigdy nie jest zapisywana ani logowana; odszyfrowanie tylko
+     * w DepartmentPushClient na chwilę podpisania żądania PUSH.
+     */
+    public void setOutboundCredentials(Long departmentId, String plaintextSecret) {
+        if (plaintextSecret == null || plaintextSecret.isBlank()) {
+            throw new BusinessException("Sekret nie może być pusty", HttpStatus.BAD_REQUEST);
+        }
+        Department d = departmentRepository.findById(departmentId)
+                .orElseThrow(() -> new BusinessException("Wydział nie istnieje", HttpStatus.NOT_FOUND));
+        d.setOutboundCredentialsEnc(credentialsCipher.encrypt(plaintextSecret));
+        departmentRepository.save(d);
+        log.info("Zapisano zaszyfrowane dane uwierzytelniające wychodzące dla wydziału #{} ({})",
+                departmentId, d.getName());
+    }
+
+    /** Usunięcie danych uwierzytelniających (powrót na globalny klucz wychodzący). */
+    public void clearOutboundCredentials(Long departmentId) {
+        Department d = departmentRepository.findById(departmentId)
+                .orElseThrow(() -> new BusinessException("Wydział nie istnieje", HttpStatus.NOT_FOUND));
+        d.setOutboundCredentialsEnc(null);
+        departmentRepository.save(d);
+    }
+
+    /**
+     * Odszyfrowanie sekretu wychodzącego wydziału na czas podpisania żądania.
+     * @return null gdy wydział nie ma własnych danych (fallback na globalny klucz)
+     */
+    public String resolveOutboundSecret(Department department) {
+        if (department == null || department.getOutboundCredentialsEnc() == null) {
+            return null;
+        }
+        return credentialsCipher.decrypt(department.getOutboundCredentialsEnc());
     }
 
     /* ===================== REGUŁY ROUTINGU ===================== */

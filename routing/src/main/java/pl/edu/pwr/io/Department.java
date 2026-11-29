@@ -25,4 +25,11 @@ public class Department {
     /** Hash (BCrypt) klucza API urzędu do zmiany statusu. Sam klucz nie jest przechowywany. */
     @Column(name = "api_key_hash")
     private String apiKeyHash;
+
+    /**
+     * Szyfrowane dane uwierzytelniające WYCHODZĄCE instytucji (Faza 2) –
+     * AES-256-GCM, format v{n}:{iv}:{ciphertext}. Nigdy nie wraca do DTO/logów.
+     */
+    @Column(name = "outbound_credentials_enc")
+    private String outboundCredentialsEnc;
 }

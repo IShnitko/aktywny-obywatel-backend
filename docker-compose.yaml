@@ -39,6 +39,16 @@ services:
       # Flyway
       SPRING_FLYWAY_ENABLED: true
 
+      # Sesja (Faza 2): demo działa po HTTP (nginx na porcie 80 kontenera frontend) –
+      # flaga Secure wyłączona ŚWIADOMIE; wdrożenie produkcyjne za TLS musi mieć true.
+      APP_COOKIE_SECURE: "false"
+      # JWT: w demo użyty jest sekret deweloperski; w produkcji ustawić JWT_SECRET!
+      JWT_SECRET: dev-demo-secret-change-me-0123456789abcdef
+
+      # SSRF guard: demo potrzebuje localhost (symulator instytucji); prod: false
+      SECURITY_SSRF_ALLOW_PRIVATE_HOSTS: "true"
+      SECURITY_SSRF_HTTPS_ONLY: "false"
+
       # SendGrid
       SENDGRID_API_KEY: ${SENDGRID_API_KEY} # add through .env file in root
 
@@ -57,8 +67,9 @@ services:
         VITE_DEV_SHOW_VERIFY_LINK: "1"
     container_name: aktywny-frontend
     ports:
-      - "5173:80"
-      - "3000:80"
+      # Faza 6: nginx działa jako non-root na porcie 8080 (Dockerfile frontendu)
+      - "5173:8080"
+      - "3000:8080"
     depends_on:
       - app
 

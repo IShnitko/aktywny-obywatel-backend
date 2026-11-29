@@ -61,6 +61,7 @@ class InitiativeServiceLifecycleTest {
     private ApplicationEventPublisher events;
     private ResourceRepository resources;
     private PledgeRepository pledges;
+    private UserDirectory userDirectory;
     private InitiativeService service;
 
     @BeforeEach
@@ -75,8 +76,9 @@ class InitiativeServiceLifecycleTest {
         events = mock(ApplicationEventPublisher.class);
         resources = mock(ResourceRepository.class);
         pledges = mock(PledgeRepository.class);
+        userDirectory = mock(UserDirectory.class);
         service = new InitiativeService(initiatives, participations, reports, verifications,
-                consultations, safetyAcceptances, resources, pledges, params, events);
+                consultations, safetyAcceptances, resources, pledges, params, events, userDirectory);
         when(params.get()).thenReturn(CommunityParams.defaults());
     }
 

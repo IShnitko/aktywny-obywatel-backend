@@ -9,10 +9,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.edu.pwr.io.ComplaintResponseDto;
 import pl.edu.pwr.io.ComplaintsService;
+import pl.edu.pwr.io.DeliveryAttemptRepository;
+import pl.edu.pwr.io.DeliveryRepository;
 import pl.edu.pwr.io.Department;
 import pl.edu.pwr.io.DepartmentPushClient;
 import pl.edu.pwr.io.DepartmentRepository;
 import pl.edu.pwr.io.InstitutionChannels;
+import pl.edu.pwr.io.InstitutionIntegrationRepository;
 import pl.edu.pwr.io.IntegrationOutbox;
 import pl.edu.pwr.io.IntegrationOutboxRepository;
 import pl.edu.pwr.io.RoutingService;
@@ -49,6 +52,10 @@ public class IntegrationAdminController {
     private final ComplaintsService complaintsService;
     private final RoutingService routingService;
     private final DepartmentPushClient pushClient;
+    // Faza 5: kanoniczny rejestr dostarczeń + konfiguracja adapterów
+    private final DeliveryRepository deliveryRepository;
+    private final DeliveryAttemptRepository deliveryAttemptRepository;
+    private final InstitutionIntegrationRepository integrationRepository;
 
     // ------------------------------------------------------------------
     // Rejestr dostarczeń (outbox, WF-89)
@@ -174,10 +181,57 @@ public class IntegrationAdminController {
                     var dept = departmentRepository.findByName(spec.fullName());
                     m.put("apiUrl", dept.map(Department::getApiUrl).orElse(null));
                     m.put("email", dept.map(Department::getEmail).orElse(null));
+                    // Faza 5: ID wydziału (POST /api/admin/institutions/{id}/test-connection)
+                    // + konfiguracja adaptera integracji (adapter/auth/format/polling)
+                    m.put("departmentId", dept.map(Department::getId).orElse(null));
+                    var integrationCfg = dept.flatMap(d -> integrationRepository.findByDepartmentId(d.getId()));
+                    m.put("adapterType", integrationCfg.map(i -> i.getAdapterType()).orElse(null));
+                    m.put("authType", integrationCfg.map(i -> i.getAuthType()).orElse(null));
+                    m.put("payloadFormat", integrationCfg.map(i -> i.getPayloadFormat()).orElse(null));
+                    m.put("pollEnabled", integrationCfg.map(i -> i.isPollEnabled()).orElse(false));
                     return m;
                 })
                 .toList();
         return ResponseEntity.ok(states);
+    }
+
+    /**
+     * Faza 5: kanoniczny rejestr dostarczeń (delivery + delivery_attempt) —
+     * rozliczalność odpornego pipeline'u: status końcowy, łączna liczba prób,
+     * klucz idempotencji i przebieg każdej próby (SUCCESS/FAILED/TIMEOUT/CIRCUIT_OPEN).
+     */
+    @GetMapping("/deliveries")
+    @Operation(summary = "Rejestr dostarczeń (delivery) z rozliczeniem prób (delivery_attempt)")
+    public ResponseEntity<List<Map<String, Object>>> deliveries() {
+        return ResponseEntity.ok(deliveryRepository.findTop100ByOrderByCreatedAtDesc().stream()
+                .<Map<String, Object>>map(d -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", d.getId());
+                    m.put("complaintId", d.getComplaintId());
+                    m.put("institutionCode", d.getInstitutionCode());
+                    m.put("institutionName", d.getInstitutionName());
+                    m.put("channel", d.getChannel());
+                    m.put("adapter", d.getAdapter());
+                    m.put("idempotencyKey", d.getIdempotencyKey());
+                    m.put("status", d.getStatus());
+                    m.put("attempts", d.getAttempts());
+                    m.put("lastError", d.getLastError());
+                    m.put("externalRef", d.getExternalRef());
+                    m.put("externalStatus", d.getExternalStatus());
+                    m.put("updatedAt", d.getUpdatedAt());
+                    m.put("attemptsLog", deliveryAttemptRepository
+                            .findByDeliveryIdOrderByAttemptNoAsc(d.getId()).stream()
+                            .<Map<String, Object>>map(a -> Map.of(
+                                    "attemptNo", a.getAttemptNo(),
+                                    "outcome", a.getOutcome(),
+                                    "statusCode", a.getStatusCode() != null ? a.getStatusCode() : 0,
+                                    "detail", a.getDetail() != null ? a.getDetail() : "",
+                                    "durationMs", a.getDurationMs() != null ? a.getDurationMs() : 0,
+                                    "attemptedAt", String.valueOf(a.getAttemptedAt())))
+                            .toList());
+                    return m;
+                })
+                .toList());
     }
 
     @PostMapping("/simulator/{code}/mode")

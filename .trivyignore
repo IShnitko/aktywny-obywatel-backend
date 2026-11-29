@@ -1,0 +1,3 @@
+# Faza 6: Trivy — zaakceptowane znaleziska (CVE po przeglądzie, brak poprawki
+# dostawcy, niskie ryzyko). Format: identyfikator CVE w osobnej linii.
+# Plik celowo pusty — każdy CRITICAL blokuje CI (ignore-unfixed=true).

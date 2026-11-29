@@ -18,6 +18,9 @@ public interface UrgentVoteRepository extends JpaRepository<UrgentVote, Long> {
 
     void deleteByComplaintIdAndUserId(Long complaintId, Long userId);
 
+    /** Usunięcie głosów użytkownika przy anonimizacji konta (Faza 4, RODO). */
+    void deleteByUserId(Long userId);
+
     /** Licznik głosów pilności dla wielu zgłoszeń naraz (listy zgłoszeń). */
     @Query("SELECT v.complaintId, COUNT(v) FROM UrgentVote v WHERE v.complaintId IN :complaintIds GROUP BY v.complaintId")
     List<Object[]> countByComplaintIds(@Param("complaintIds") List<Long> complaintIds);

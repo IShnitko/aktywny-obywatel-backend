@@ -6,6 +6,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.edu.pwr.io.common.AuditAction;
+import pl.edu.pwr.io.common.AuditService;
 import pl.edu.pwr.io.common.BusinessException;
 import pl.edu.pwr.io.events.ComplaintCreatedEvent;
 import pl.edu.pwr.io.events.ComplaintManualRouteRequestedEvent;
@@ -13,7 +15,9 @@ import pl.edu.pwr.io.events.ComplaintStatusChangedEvent;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -26,6 +30,7 @@ public class ComplaintsService {
     private final ComplaintRepository repository;
     private final ComplaintHistoryRepository historyRepository;
     private final UrgentVoteRepository urgentVoteRepository;
+    private final AuditService audit;
     private final ApplicationEventPublisher events;
 
     @Transactional(readOnly = true)
@@ -101,8 +106,20 @@ public class ComplaintsService {
     }
 
     public PagedResponseDto<ComplaintResponseDto> getAll(ComplaintStatus status, String search, Pageable pageable) {
+        return getAll(status, search, pageable, false);
+    }
+
+    /**
+     * Lista zgłoszeń z wyszukiwaniem. Retencja (Faza 4): zarchiwizowane widoczne
+     * wyłącznie dla panelu administratora (includeArchived=true).
+     */
+    public PagedResponseDto<ComplaintResponseDto> getAll(ComplaintStatus status, String search,
+                                                         Pageable pageable, boolean includeArchived) {
         org.springframework.data.jpa.domain.Specification<Complaint> spec = (root, query, cb) -> {
             java.util.List<jakarta.persistence.criteria.Predicate> predicates = new java.util.ArrayList<>();
+            if (!includeArchived) {
+                predicates.add(cb.isFalse(root.get("archived")));
+            }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             }
@@ -129,6 +146,7 @@ public class ComplaintsService {
     public List<ComplaintResponseDto> getMapReports(Double minLat, Double maxLat, Double minLng, Double maxLng) {
         return repository.findByAddressLatitudeBetweenAndAddressLongitudeBetween(minLat, maxLat, minLng, maxLng)
                 .stream()
+                .filter(c -> !c.isArchived())
                 .map(c -> mapToDto(c, false))
                 .toList();
     }
@@ -140,6 +158,9 @@ public class ComplaintsService {
         // We'll publish an event so the web module can delete attachments in MinIO.
         // Actually, we can just let the frontend/admin handle attachments deletion or do it later.
         repository.delete(c);
+        // Faza 4 (audyt): usunięcie zgłoszenia z portalu (aktor uzupełniany w warstwie web).
+        audit.record(AuditAction.COMPLAINT_DELETED, null, "ADMIN", "COMPLAINT", id,
+                Map.of("title", String.valueOf(c.getTitle())), null);
         log.info("Deleted complaint {}", id);
     }
 
@@ -165,6 +186,14 @@ public class ComplaintsService {
             history.setComment(request.comment());
             history.setChangerId(changerId);
             historyRepository.save(history);
+
+            // Faza 4 (audyt): zmiana statusu zgłoszenia przez administratora/moderatora.
+            audit.record(AuditAction.COMPLAINT_STATUS_CHANGED, changerId, "ADMIN", "COMPLAINT",
+                    saved.getId(), Map.of(
+                            "oldStatus", String.valueOf(oldStatus),
+                            "newStatus", String.valueOf(saved.getStatus()),
+                            "source", String.valueOf(source)),
+                    null);
         }
 
         if (request.department() != null) {
@@ -182,6 +211,13 @@ public class ComplaintsService {
                 history.setComment("Ręczne przekierowanie zgłoszenia do wydziału: " + (newDept != null ? newDept : "Brak"));
                 history.setChangerId(changerId);
                 historyRepository.save(history);
+
+                // Faza 4 (audyt): ręczne przekierowanie zgłoszenia do innego wydziału.
+                audit.record(AuditAction.COMPLAINT_MANUAL_ROUTE, changerId, "ADMIN", "COMPLAINT",
+                        saved.getId(), Map.of(
+                                "oldDepartment", String.valueOf(oldDept),
+                                "newDepartment", String.valueOf(newDept)),
+                        null);
 
                 String displayName = saved.getAddress() != null ? saved.getAddress().getDisplayName() : null;
                 ComplaintManualRouteRequestedEvent event = new ComplaintManualRouteRequestedEvent(
@@ -244,6 +280,14 @@ public class ComplaintsService {
             history.setSource("DEPARTMENT:" + departmentCode);
             history.setComment(comment);
             historyRepository.save(history);
+
+            // Faza 4 (audyt): zmiana statusu przez urząd — aktor to instytucja (brak konta).
+            audit.record(AuditAction.COMPLAINT_STATUS_CHANGED, null, "OFFICER", "COMPLAINT",
+                    saved.getId(), Map.of(
+                            "oldStatus", String.valueOf(oldStatus),
+                            "newStatus", String.valueOf(newStatus),
+                            "departmentCode", String.valueOf(departmentCode)),
+                    null);
         }
 
         events.publishEvent(new ComplaintStatusChangedEvent(

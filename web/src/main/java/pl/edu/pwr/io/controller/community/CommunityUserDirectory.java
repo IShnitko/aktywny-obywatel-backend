@@ -1,6 +1,7 @@
 package pl.edu.pwr.io.controller.community;
 
 import org.springframework.stereotype.Component;
+import pl.edu.pwr.io.user.TrustLevel;
 import pl.edu.pwr.io.user.User;
 import pl.edu.pwr.io.user.UserRepository;
 import pl.edu.pwr.io.community.UserDirectory;
@@ -40,8 +41,17 @@ public class CommunityUserDirectory implements UserDirectory {
                 .collect(Collectors.toMap(UserView::id, Function.identity()));
     }
 
+    /** Faza 2: polityka trust_level (IDENTITY_VERIFIED) – głosowania i inicjatywy. */
+    @Override
+    public boolean isIdentityVerified(Long userId) {
+        return users.findById(userId)
+                .map(user -> user.getTrustLevel() == TrustLevel.IDENTITY_VERIFIED)
+                .orElse(false);
+    }
+
     private static UserView toView(User user) {
+        // Faza 4 (RODO): konto po anonimizacji prezentuje się jako „Użytkownik usunięty”.
         return new UserView(user.getId(), user.getFirstName(), user.getLastName(),
-                user.isVerified(), false);
+                user.isVerified(), user.isAnonymized());
     }
 }

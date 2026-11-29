@@ -37,7 +37,7 @@ class FileUploadServiceTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
 
-        fileUploadService = new FileUploadService(storage, fileRepository, complaintRepository);
+        fileUploadService = new FileUploadService(storage, fileRepository, complaintRepository, new NoOpMalwareScanner());
 
         complaint = new Complaint();
         complaint.setId(1L);
@@ -48,7 +48,7 @@ class FileUploadServiceTest {
                 "file",
                 "test.pdf",
                 "application/pdf",
-                "test content".getBytes()
+                "%PDF-1.4\n% test content\n".getBytes()
         );
     }
 

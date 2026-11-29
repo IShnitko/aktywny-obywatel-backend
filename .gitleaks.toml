@@ -1,0 +1,31 @@
+# =============================================================================
+# Faza 6: konfiguracja Gitleaks (backend).
+# Rozszerza DOMYŚLNY zestaw reguł; allowlist obejmuje wyłącznie wartości
+# deweloperskie/demo udokumentowane w audycie Fazy 0 (PHASE_STATUS.md) oraz
+# placeholdery .env.prod.example — NIE są to sekrety produkcyjne.
+# Nowe sekrety produkcyjne NIE podlegają allowlist.
+# =============================================================================
+[extend]
+useDefault = true
+
+[allowlist]
+  description = "Dev/demo placeholder values (Faza 0 audit) — nie sekrety produkcyjne"
+  paths = [
+    '''(^|/)keystore\.p12$''',
+    '''local-cert\.crt$''',
+    '''(^|/)\.env\.prod\.example$''',
+  ]
+  regexes = [
+    '''dev-only-secret-change-me''',
+    '''dev-demo-secret-change-me''',
+    '''b3stp0ss''',
+    '''minioadmin''',
+    '''dev-outbound-key-456''',
+    '''zdium-int-key-2026''',
+    '''zzm-int-key-2026''',
+    '''mpwik-int-key-2026''',
+    '''ekosystem-int-key-2026''',
+    '''smw-int-key-2026''',
+    '''mpk-int-key-2026''',
+    '''CHANGE_ME_''',
+  ]

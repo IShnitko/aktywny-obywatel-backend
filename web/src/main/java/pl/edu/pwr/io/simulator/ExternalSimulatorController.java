@@ -153,6 +153,133 @@ public class ExternalSimulatorController {
         return ResponseEntity.ok(states);
     }
 
+    // ------------------------------------------------------------------
+    // Faza 5: Open311 GeoReport v2 (standard service requests)
+    // ------------------------------------------------------------------
+
+    private static final List<Map<String, String>> OPEN311_SERVICE_LIST = List.of(
+            Map.of("service_code", "roads", "service_name", "Usługi drogowe", "group", "infrastruktura"),
+            Map.of("service_code", "greenery", "service_name", "Zieleń miejska", "group", "infrastruktura"),
+            Map.of("service_code", "water", "service_name", "Wodociągi i kanalizacja", "group", "infrastruktura"),
+            Map.of("service_code", "cleaning", "service_name", "Utrzymanie czystości", "group", "porządek"),
+            Map.of("service_code", "transport", "service_name", "Transport publiczny", "group", "mobility"));
+
+    /** Katalog usług Open311 (GET /services.{fmt}) — cel testu „Testuj połączenie". */
+    @GetMapping("/institutions/{code}/georeport/v2/services.{format}")
+    public ResponseEntity<?> open311Services(@PathVariable String code, @PathVariable String format) {
+        String normalized = code == null ? "" : code.trim().toUpperCase();
+        simulatorService.applyChaos(normalized); // chaos: DOWN/DELAY jak w produkcji
+        if ("xml".equalsIgnoreCase(format)) {
+            StringBuilder xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><services>\n");
+            for (Map<String, String> s : OPEN311_SERVICE_LIST) {
+                xml.append("  <service><service_code>").append(s.get("service_code"))
+                        .append("</service_code><service_name>").append(s.get("service_name"))
+                        .append("</service_name></service>\n");
+            }
+            xml.append("</services>");
+            return ResponseEntity.ok().contentType(org.springframework.http.MediaType.APPLICATION_XML)
+                    .body(xml.toString());
+        }
+        return ResponseEntity.ok(Map.of("services", OPEN311_SERVICE_LIST, "institution", normalized));
+    }
+
+    /**
+     * Utworzenie service request (POST /requests.{fmt}) — standard Open311 GeoReport v2.
+     * Autoryzacja: X-Api-Key (nagłówek) lub pole api_key. Idempotencja (WF-87):
+     * nagłówek Idempotency-Key lub pole agent_id — duplikat zwraca tę samą sprawę.
+     */
+    @PostMapping("/institutions/{code}/georeport/v2/requests.{format}")
+    public ResponseEntity<?> open311Create(@PathVariable String code, @PathVariable String format,
+                                           @RequestHeader(value = "X-Api-Key", required = false) String apiKey,
+                                           @RequestHeader(value = "Idempotency-Key", required = false) String idemHeader,
+                                           @RequestBody(required = false) Map<String, Object> payload) {
+        String normalized = code == null ? "" : code.trim().toUpperCase();
+        String bodyApiKey = str(payload, "api_key");
+        if (outboundApiKey != null && !outboundApiKey.isBlank()
+                && (apiKey == null || !apiKey.equals(outboundApiKey))
+                && (bodyApiKey == null || !bodyApiKey.equals(outboundApiKey))) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "Invalid api_key (Open311)"));
+        }
+        try {
+            simulatorService.applyChaos(normalized);
+        } catch (InstitutionSimulatorService.SimulatorUnavailableException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("message", "Institution down (Open311)"));
+        }
+
+        String idempotencyKey = str(payload, "agent_id") != null ? str(payload, "agent_id") : idemHeader;
+        if (existingCase(normalized, idempotencyKey) != null) {
+            ExternalCase existing = existingCase(normalized, idempotencyKey);
+            return ResponseEntity.ok(open311RequestView(existing, "DEDUPLICATED (Idempotency-Key)", false));
+        }
+
+        ExternalCase created = new ExternalCase();
+        created.setInstitutionCode(normalized);
+        created.setComplaintId(longOf(payload, "complaintId"));
+        created.setIdempotencyKey(idempotencyKey != null ? idempotencyKey
+                : "open311-" + normalized + "-" + System.currentTimeMillis());
+        created.setTitle(str(payload, "description"));
+        created.setDescription(str(payload, "description"));
+        created.setCategory(str(payload, "service_code"));
+        created.setAddress(str(payload, "address_string"));
+        created.setUrgent("urgent".equalsIgnoreCase(str(payload, "attribute[urgency]")));
+        created.setCanonicalStatus("ROUTED");
+        created.setExternalStatus("open");
+        created.setPayload(payload == null ? "{}" : String.valueOf(toJson(payload)));
+        created.setReceivedAt(LocalDateTime.now());
+        created.setUpdatedAt(LocalDateTime.now());
+        ExternalCase saved = caseRepository.save(created);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(open311RequestView(saved, "REGISTERED (Open311 GeoReport v2)", true));
+    }
+
+    /** Polling service request (GET /requests/{id}.{fmt}) — statusy open/closed (Open311). */
+    @GetMapping("/institutions/{code}/georeport/v2/requests/{serviceRequestId}.{format}")
+    public ResponseEntity<?> open311Status(@PathVariable String code,
+                                           @PathVariable String serviceRequestId,
+                                           @PathVariable String format) {
+        String normalized = code == null ? "" : code.trim().toUpperCase();
+        try {
+            simulatorService.applyChaos(normalized);
+        } catch (InstitutionSimulatorService.SimulatorUnavailableException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("message", "Institution down (Open311)"));
+        }
+        ExternalCase c = caseRepository.findById(Long.valueOf(serviceRequestId))
+                .filter(x -> x.getInstitutionCode().equalsIgnoreCase(normalized))
+                .orElse(null);
+        if (c == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(open311RequestView(c, null, false));
+    }
+
+    private ExternalCase existingCase(String code, String idempotencyKey) {
+        return idempotencyKey == null ? null
+                : caseRepository.findByInstitutionCodeAndIdempotencyKey(code, idempotencyKey).orElse(null);
+    }
+
+    private static Map<String, Object> open311RequestView(ExternalCase c, String message, boolean created) {
+        boolean closed = "RESOLVED".equals(c.getCanonicalStatus())
+                || "ARCHIVED".equals(c.getCanonicalStatus());
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("service_request_id", String.valueOf(c.getId()));
+        view.put("status", closed ? "closed" : "open");
+        view.put("status_notes", c.getOfficialResponse());
+        view.put("service_code", c.getCategory());
+        view.put("address_string", c.getAddress());
+        view.put("description", c.getDescription());
+        view.put("requested_datetime", c.getReceivedAt());
+        view.put("updated_datetime", c.getUpdatedAt());
+        view.put("agent_id", c.getIdempotencyKey());
+        if (message != null) {
+            view.put("message", message);
+            view.put("created", created);
+        }
+        return view;
+    }
+
     private static ResponseEntity<Map<String, Object>> respond(String code, HttpStatus status,
                                                                String result, String message, Long complaintId) {
         Map<String, Object> body = body(code, result, message);

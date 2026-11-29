@@ -2,16 +2,20 @@ package pl.edu.pwr.io.simulator;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Service;
 import pl.edu.pwr.io.ComplaintResponseDto;
 import pl.edu.pwr.io.ComplaintsService;
+import pl.edu.pwr.io.DeliveryPipeline.DeliveryExecution;
+import pl.edu.pwr.io.DeliveryPipeline;
 import pl.edu.pwr.io.Department;
-import pl.edu.pwr.io.DepartmentPushClient;
 import pl.edu.pwr.io.DepartmentRepository;
 import pl.edu.pwr.io.InstitutionChannels;
 import pl.edu.pwr.io.IntegrationOutbox;
 import pl.edu.pwr.io.IntegrationOutboxRepository;
+import pl.edu.pwr.io.RoutingAdminService;
 import pl.edu.pwr.io.events.ComplaintRoutedEvent;
 
 import java.time.LocalDateTime;
@@ -20,18 +24,21 @@ import java.util.Map;
 
 /**
  * Dostarczenie zgłoszenia do systemu zewnętrznego instytucji — realizacja
- * trzech kanałów integracji (rozdz. 4.5, tab. 4.5, scenariusz S7):
+ * kanałów integracji (rozdz. 4.5, tab. 4.5, scenariusz S7):
  *
  *  A) REST PULL  (ZDiUM)         — zgłoszenie gotowe do pobrania przez urząd
  *                                 (GET /api/integration/complaints, X-Api-Key);
- *  B) REST PUSH  (ZZM, MPWiK)    — wywołanie wychodzące: CanonicalComplaintPayload
- *                                 + nagłówki X-Api-Key i Idempotency-Key do systemu
- *                                 instytucji (symulator zewnętrzny);
+ *  B) REST PUSH / OPEN311 (ZZM, MPWiK, adaptery konfigurowane) — wywołanie
+ *                                 wychodzące przez ODPORNY PIPELINE (Faza 5:
+ *                                 CircuitBreaker per instytucja, Retry z backoff+jitter,
+ *                                 TimeLimiter 5 s, automatyczny fallback e-mail);
  *  C) EMAIL      (Ekosystem, SM) — strukturyzowane powiadomienie e-mail (WF-26),
  *                                 również jako KANAŁ AWARYJNY po nieudanej wysyłce REST.
  *
- * Każda próba zapisywana jest w rejestrze dostarczeń (outbox, WF-89) z kluczem
- * idempotencji (WF-87, WNF-50), liczbą prób i opisem błędu.
+ * Faza 5: orkiestracja delegowana do routing.DeliveryPipeline — kanoniczny rejestr
+ * dostarczeń (delivery + delivery_attempt z kluczem idempotencji WF-87/WNF-50,
+ * pełna rozliczalność prób). integration_outbox pozostaje PODGLĄDEM dla inspektora
+ * integracji S7 (Mirror: status końcowy, liczba prób, ostatni błąd).
  */
 @Service
 @RequiredArgsConstructor
@@ -41,8 +48,15 @@ public class IntegrationDeliveryService {
     private final ComplaintsService complaintsService;
     private final DepartmentRepository departmentRepository;
     private final IntegrationOutboxRepository outboxRepository;
-    private final DepartmentPushClient pushClient;
+    private final DeliveryPipeline deliveryPipeline;
     private final InstitutionSimulatorService simulatorService;
+    private final RoutingAdminService routingAdminService;
+
+    /**
+     * Faza 6: metryki integracji (Micrometer). Registry wstrzykiwany automatycznie
+     * przez Spring Boot (starter-actuator); null możliwy tylko poza kontekstem.
+     */
+    private final MeterRegistry meterRegistry;
 
     /** Reakcja na routing (automatyczny i ręczny) — dostarczenie do instytucji. */
     @ApplicationModuleListener
@@ -63,6 +77,7 @@ public class IntegrationDeliveryService {
     public DeliveryResult deliver(Long complaintId, String departmentName) {
         ComplaintResponseDto complaint = complaintsService.getById(complaintId);
         var departmentOpt = departmentRepository.findByName(departmentName);
+        Department department = departmentOpt.orElse(null);
         String apiUrl = departmentOpt.map(Department::getApiUrl).orElse(null);
         var specOpt = InstitutionChannels.byFullName(departmentName);
 
@@ -74,54 +89,85 @@ public class IntegrationDeliveryService {
                         ? InstitutionChannels.Channel.REST_PUSH
                         : InstitutionChannels.Channel.EMAIL);
 
-        String canonicalPayload = buildCanonicalPayload(complaint, code, idempotencyKey, departmentName, apiUrl);
+        Map<String, Object> canonical = buildCanonicalPayload(complaint, code, idempotencyKey, departmentName, apiUrl);
 
-        return switch (channel) {
-            case REST_PUSH -> deliverByPush(complaintId, code, departmentName, apiUrl, idempotencyKey, canonicalPayload, complaint);
-            case REST_PULL -> deliverByPull(complaintId, code, departmentName, idempotencyKey, canonicalPayload);
-            case EMAIL -> deliverByEmail(complaintId, code, departmentName, departmentOpt, idempotencyKey, complaint, false, canonicalPayload);
+        // Faza 6: metryki dostarczenia — timer + licznik z tagami
+        // institution / channel / result (Prometheus: integration_delivery_*).
+        Timer.Sample sample = meterRegistry != null ? Timer.start(meterRegistry) : null;
+        DeliveryResult result = switch (channel) {
+            case REST_PUSH -> deliverViaPipeline(complaintId, code, departmentName, apiUrl, department,
+                    idempotencyKey, canonical, complaint);
+            case REST_PULL -> deliverByPull(complaintId, code, departmentName, idempotencyKey, canonical);
+            case EMAIL -> deliverByEmail(complaintId, code, departmentName, department,
+                    idempotencyKey, canonical, complaint, false);
         };
+        recordDeliveryMetrics(sample, code, result.entry().getChannel(), result.entry().getStatus());
+        return result;
     }
 
-    /** Kanał B: wywołanie wychodzące do systemu instytucji (+ fallback e-mail po błędzie). */
-    private DeliveryResult deliverByPush(Long complaintId, String code, String departmentName,
-                                         String apiUrl, String idempotencyKey, String payload,
-                                         ComplaintResponseDto complaint) {
-        IntegrationOutbox entry = newEntry(complaintId, code, departmentName, "REST_PUSH", idempotencyKey, payload);
-
-        if (apiUrl == null || apiUrl.isBlank()) {
-            entry.setStatus("FAILED");
-            entry.setAttempts(1);
-            entry.setLastError("Instytucja nie ma skonfigurowanego adresu apiUrl — pominięto wysyłkę REST");
-            save(entry);
-            deliverByEmail(complaintId, code, departmentName,
-                    departmentRepository.findByName(departmentName), idempotencyKey, complaint, true, payload);
-            return DeliveryResult.of(entry, "FAILED — brak apiUrl, użyto kanału awaryjnego (e-mail)");
+    /** Faza 6: integration.deliveries.total + integration.delivery.duration (tagi institution/channel/result). */
+    private void recordDeliveryMetrics(Timer.Sample sample, String institutionCode, String channel, String result) {
+        if (meterRegistry == null) {
+            return; // poza kontekstem Spring (testy jednostkowe)
         }
-
-        DepartmentPushClient.PushResult result = pushClient.pushCanonical(apiUrl, buildPayloadMap(payload), idempotencyKey);
-        entry.setAttempts(1);
-        if (result.ok()) {
-            entry.setStatus("DELIVERED");
-            entry.setLastError(null);
-            save(entry);
-            return DeliveryResult.of(entry, "Dostarczono REST PUSH (HTTP " + result.statusCode() + ")");
+        if (sample != null) {
+            sample.stop(Timer.builder("integration.delivery.duration")
+                    .description("Czas dostarczenia zgłoszenia do instytucji")
+                    .tags("institution", institutionCode, "channel", channel, "result", result)
+                    .register(meterRegistry));
         }
+        io.micrometer.core.instrument.Counter.builder("integration.deliveries.total")
+                .tags("institution", institutionCode, "channel", channel, "result", result)
+                .description("Liczba prób dostarczenia zgłoszeń do instytucji")
+                .register(meterRegistry)
+                .increment();
+    }
 
-        entry.setStatus("FAILED");
-        entry.setLastError(result.description());
+    /**
+     * Kanał B / OPEN311: wywołanie wychodzące przez odporny pipeline (Faza 5) —
+     * Resilience4j (CB per instytucja, Retry backoff+jitter, TimeLimiter 5 s),
+     * automatyczny fallback e-mail po wyczerpaniu prób, pełna rozliczalność
+     * prób w delivery_attempt. Wynik MIRROROWANY do integration_outbox (inspektor S7).
+     */
+    private DeliveryResult deliverViaPipeline(Long complaintId, String code, String departmentName,
+                                              String apiUrl, Department department,
+                                              String idempotencyKey, Map<String, Object> canonical,
+                                              ComplaintResponseDto complaint) {
+        DeliveryPipeline.DeliveryCommand command = new DeliveryPipeline.DeliveryCommand(
+                department != null ? department.getId() : null,
+                complaintId,
+                code,
+                departmentName,
+                apiUrl,
+                department != null ? department.getEmail() : null,
+                canonical,
+                "[Zgłoszenie #" + complaint.id() + "] " + complaint.title(),
+                buildEmailBody(complaint),
+                null,
+                department != null ? department.getOutboundCredentialsEnc() : null);
+
+        DeliveryExecution execution = deliveryPipeline.deliver(command);
+        IntegrationOutbox entry = newEntry(complaintId, code, departmentName,
+                "REST_PUSH".equals(execution.adapter()) ? "REST_PUSH" : execution.channel(),
+                idempotencyKey, toJson(canonical));
+        entry.setChannel(execution.channel());
+        entry.setStatus(execution.status());
+        entry.setAttempts(execution.attempts());
+        entry.setLastError(execution.lastError());
         save(entry);
-        log.warn("PUSH do '{}' nieudany ({}): rejestr dostarczeń zapisany, przechodzę na kanał awaryjny e-mail",
-                departmentName, result.description());
-        deliverByEmail(complaintId, code, departmentName,
-                departmentRepository.findByName(departmentName), idempotencyKey, complaint, true, payload);
-        return DeliveryResult.of(entry, "FAILED — " + result.description() + " — fallback e-mail");
+        log.info("Pipeline dostarczeń (zgłoszenie #{} → '{}'): {} (prób: {})",
+                complaintId, departmentName, execution.status(), execution.attempts());
+        return DeliveryResult.of(entry, execution.message());
     }
 
     /** Kanał A: zgłoszenie gotowe do pobrania przez system urzędu (PULL). */
     private DeliveryResult deliverByPull(Long complaintId, String code, String departmentName,
-                                         String idempotencyKey, String payload) {
-        IntegrationOutbox entry = newEntry(complaintId, code, departmentName, "REST_PULL", idempotencyKey, payload);
+                                         String idempotencyKey, Map<String, Object> canonical) {
+        DeliveryPipeline.DeliveryCommand command = new DeliveryPipeline.DeliveryCommand(
+                null, complaintId, code, departmentName, null, null, canonical, null, null, null, null);
+        DeliveryExecution execution = deliveryPipeline.recordLocalDelivery(command, null);
+        IntegrationOutbox entry = newEntry(complaintId, code, departmentName, "REST_PULL",
+                idempotencyKey, toJson(canonical));
         entry.setStatus("DELIVERED");
         entry.setAttempts(1);
         entry.setLastError(null);
@@ -131,14 +177,23 @@ public class IntegrationDeliveryService {
 
     /** Kanał C: strukturyzowane powiadomienie e-mail (kanał podstawowy lub awaryjny). */
     private DeliveryResult deliverByEmail(Long complaintId, String code, String departmentName,
-                                          java.util.Optional<Department> departmentOpt, String idempotencyKey,
-                                          ComplaintResponseDto complaint, boolean fallback, String canonicalPayload) {
-        String email = departmentOpt.map(Department::getEmail).orElse(null);
+                                          Department department, String idempotencyKey,
+                                          Map<String, Object> canonical, ComplaintResponseDto complaint,
+                                          boolean fallback) {
+        String email = department != null ? department.getEmail() : null;
+        DeliveryPipeline.DeliveryCommand command = new DeliveryPipeline.DeliveryCommand(
+                department != null ? department.getId() : null,
+                complaintId, code, departmentName, null, email, canonical,
+                "[Zgłoszenie #" + complaint.id() + "] " + complaint.title(),
+                buildEmailBody(complaint),
+                null,
+                department != null ? department.getOutboundCredentialsEnc() : null);
+        DeliveryExecution execution = deliveryPipeline.deliver(command);
         IntegrationOutbox entry = newEntry(complaintId, code, departmentName, "EMAIL",
                 idempotencyKey + "-email", buildEmailPayload(complaint, departmentName, email));
-        entry.setStatus(fallback ? "FALLBACK_EMAIL" : "DELIVERED");
+        entry.setStatus(execution.status());
         entry.setAttempts(1);
-        entry.setLastError(null);
+        entry.setLastError(execution.status().startsWith("FAILED") ? execution.lastError() : null);
         save(entry);
         String note = fallback
                 ? "Kanał awaryjny (fallback e-mail, WF-26) zarejestrowany"
@@ -151,8 +206,9 @@ public class IntegrationDeliveryService {
     // ------------------------------------------------------------------
 
     /** CanonicalComplaintPayload — kanoniczna model zgłoszenia dla systemów zewnętrznych. */
-    private String buildCanonicalPayload(ComplaintResponseDto complaint, String code, String idempotencyKey,
-                                         String departmentName, String apiUrl) {
+    private Map<String, Object> buildCanonicalPayload(ComplaintResponseDto complaint, String code,
+                                                      String idempotencyKey, String departmentName,
+                                                      String apiUrl) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("complaintId", complaint.id());
         payload.put("idempotencyKey", idempotencyKey);
@@ -170,10 +226,22 @@ public class IntegrationDeliveryService {
         payload.put("institutionCode", code);
         payload.put("institutionApiUrl", apiUrl);
         payload.put("routedAt", LocalDateTime.now().toString());
-        return toJson(payload);
+        return payload;
     }
 
-    /** E-mail wg szablonu (kanał awaryjny) — struktura: to / subject / body. */
+    /** Treść wiadomości e-mail (kanał podstawowy/awaryjny, WF-26). */
+    private String buildEmailBody(ComplaintResponseDto complaint) {
+        return "Szanowni Państwo,\n\nprzekazujemy zgłoszenie mieszkańca"
+                + (Boolean.TRUE.equals(complaint.urgent()) ? " OZNACZONE JAKO PILNE" : "")
+                + ":\n\nTytuł: " + complaint.title()
+                + "\nKategoria: " + complaint.category()
+                + "\nAdres: " + (complaint.address() != null ? complaint.address().displayName() : "—")
+                + "\nOpis: " + complaint.description()
+                + "\n\nZgłoszenie dostępne jest w portalu: /zgloszenie/" + complaint.id()
+                + "\n\n— Portal Aktywny Obywatel (kanał awaryjny e-mail)";
+    }
+
+    /** E-mail wg szablonu (kanał awaryjny) — struktura: to / subject / body (podgląd w inspektorze). */
     private String buildEmailPayload(ComplaintResponseDto complaint, String departmentName, String email) {
         Map<String, Object> mail = new LinkedHashMap<>();
         mail.put("channel", "EMAIL_FALLBACK");
@@ -195,16 +263,6 @@ public class IntegrationDeliveryService {
                     + " lub ręczne ponowienie wysyłki w rejestrze dostarczeń.");
         }
         return toJson(mail);
-    }
-
-    /** Mapa ładunku dla klienta REST (JSON jako tekst → sparsowany obiekt). */
-    private Map<String, Object> buildPayloadMap(String canonicalPayloadJson) {
-        try {
-            return new com.fasterxml.jackson.databind.ObjectMapper()
-                    .readValue(canonicalPayloadJson, Map.class);
-        } catch (Exception e) {
-            throw new IllegalStateException("Nie udało się sparsować ładunku kanonicznego", e);
-        }
     }
 
     private static String toJson(Map<String, Object> payload) {

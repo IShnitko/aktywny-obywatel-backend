@@ -10,4 +10,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmail(String email);
 
     boolean existsByPhoneNumberHash(String phoneNumber);
+
+    /** Konto powiązane z zewnętrzną tożsamością OIDC (sub providera) – Faza 2. */
+    Optional<User> findByOidcSubject(String oidcSubject);
 }

@@ -24,6 +24,7 @@ import pl.edu.pwr.io.events.ComplaintCreatedEvent;
 import pl.edu.pwr.io.events.ConsultationCompletedEvent;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,6 +49,7 @@ class ConsultationServiceTest {
     private CommunityParamsService params;
     private DiscussionMessageRepository messages;
     private ApplicationEventPublisher events;
+    private UserDirectory userDirectory;
     private ConsultationService service;
 
     @BeforeEach
@@ -58,7 +60,8 @@ class ConsultationServiceTest {
         params = mock(CommunityParamsService.class);
         messages = mock(DiscussionMessageRepository.class);
         events = mock(ApplicationEventPublisher.class);
-        service = new ConsultationService(consultations, votes, policies, params, messages, events);
+        userDirectory = mock(UserDirectory.class);
+        service = new ConsultationService(consultations, votes, policies, params, messages, events, userDirectory);
         when(params.get()).thenReturn(pl.edu.pwr.io.community.CommunityParams.defaults());
     }
 
@@ -126,6 +129,38 @@ class ConsultationServiceTest {
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> service.vote(10L, 1L, VoteOption.POSSIBLE_BY_RESIDENTS));
         assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+    }
+
+    @Test
+    @DisplayName("Polityka IDENTITY_VERIFIED (Faza 2): głos bez weryfikacji tożsamości → 403")
+    void voteRejectedWithoutIdentityVerification() {
+        Consultation consultation = new Consultation();
+        consultation.setStatus(ConsultationStatus.OPEN);
+        when(consultations.findByComplaintId(10L)).thenReturn(Optional.of(consultation));
+        when(params.get()).thenReturn(pl.edu.pwr.io.community.CommunityParams.fromMap(
+                Map.of("requireIdentityVerifiedVotes", "true")));
+        when(userDirectory.isIdentityVerified(1L)).thenReturn(false);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.vote(10L, 1L, VoteOption.POSSIBLE_BY_RESIDENTS));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        verify(votes, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Polityka IDENTITY_VERIFIED (Faza 2): konto zweryfikowane głosuje normalnie")
+    void voteAllowedWithIdentityVerification() {
+        Consultation consultation = new Consultation();
+        consultation.setId(1L);
+        consultation.setStatus(ConsultationStatus.OPEN);
+        when(consultations.findByComplaintId(10L)).thenReturn(Optional.of(consultation));
+        when(params.get()).thenReturn(pl.edu.pwr.io.community.CommunityParams.fromMap(
+                Map.of("requireIdentityVerifiedVotes", "true")));
+        when(userDirectory.isIdentityVerified(1L)).thenReturn(true);
+        when(votes.findByConsultationIdAndUserId(1L, 1L)).thenReturn(Optional.empty());
+
+        service.vote(10L, 1L, VoteOption.POSSIBLE_BY_RESIDENTS);
+        verify(votes).save(any());
     }
 
     @Test

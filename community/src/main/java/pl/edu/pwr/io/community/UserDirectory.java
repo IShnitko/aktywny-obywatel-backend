@@ -16,6 +16,15 @@ public interface UserDirectory {
     Map<Long, UserView> findByIds(List<Long> userIds);
 
     /**
+     * Poziom zaufania konta (Faza 2): czy konto jest powiązane z zewnętrzną
+     * tożsamością (trust_level = IDENTITY_VERIFIED). Polityka wymogu weryfikacji
+     * tożsamości (głosowania / inicjatywy) jest w CommunityParams.
+     */
+    default boolean isIdentityVerified(Long userId) {
+        return false;
+    }
+
+    /**
      * Prezentacja autora zgodna z WNF-32/WF-51: „Imię N.”.
      * Dla usuniętego/nieznawanego konta zwracany jest użytkownik anonimowy (WNF-34).
      */

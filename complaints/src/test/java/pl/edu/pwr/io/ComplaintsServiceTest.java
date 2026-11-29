@@ -31,6 +31,9 @@ class ComplaintsServiceTest {
     @Mock
     private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private pl.edu.pwr.io.common.AuditService auditService;
+
     @InjectMocks
     private ComplaintsService complaintService;
 

@@ -6,6 +6,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.edu.pwr.io.common.BusinessException;
+import pl.edu.pwr.io.user.ConsentService;
 import pl.edu.pwr.io.user.User;
 import pl.edu.pwr.io.user.UserRepository;
 import java.nio.charset.StandardCharsets;
@@ -25,14 +26,17 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final UserRepository userRepository;
     private final VerificationTokenRepository verificationTokenRepository;
+    private final ConsentService consentService;
 
     public AuthService(
             UserRepository userRepository,
             VerificationTokenRepository verificationTokenRepository,
+            ConsentService consentService,
             PasswordEncoder PasswordEncoder
     ) {
         this.userRepository = userRepository;
         this.verificationTokenRepository = verificationTokenRepository;
+        this.consentService = consentService;
         passwordEncoder = PasswordEncoder;
     }
 
@@ -120,6 +124,10 @@ public class AuthService {
         user.setAdmin(false);
 
         User savedUser = userRepository.save(user);
+
+        // Faza 4 (RODO art. 7): zgody początkowe — regulamin + polityka prywatności
+        // w wersjach z konfiguracji (legal.*).
+        consentService.recordRegistrationConsents(savedUser.getId());
 
         VerificationToken verificationToken = new VerificationToken();
         verificationToken.setUser(savedUser);

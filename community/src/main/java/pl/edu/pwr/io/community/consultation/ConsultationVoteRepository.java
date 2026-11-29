@@ -13,5 +13,8 @@ public interface ConsultationVoteRepository extends JpaRepository<ConsultationVo
 
     List<ConsultationVote> findByConsultationId(Long consultationId);
 
+    /** Eksport danych użytkownika (RODO art. 20, Faza 4). */
+    List<ConsultationVote> findByUserId(Long userId);
+
     long countByConsultationIdAndOption(Long consultationId, VoteOption option);
 }

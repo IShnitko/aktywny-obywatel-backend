@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -45,6 +46,7 @@ class InitiativeServiceValidationTest {
     private SafetyAcceptanceRepository safetyAcceptances;
     private CommunityParamsService params;
     private ApplicationEventPublisher events;
+    private UserDirectory userDirectory;
     private InitiativeService service;
 
     @BeforeEach
@@ -55,12 +57,13 @@ class InitiativeServiceValidationTest {
         safetyAcceptances = mock(SafetyAcceptanceRepository.class);
         params = mock(CommunityParamsService.class);
         events = mock(ApplicationEventPublisher.class);
+        userDirectory = mock(UserDirectory.class);
         service = new InitiativeService(initiatives, participations,
                 mock(CompletionReportRepository.class), mock(VerificationRepository.class),
                 consultations, safetyAcceptances,
                 mock(pl.edu.pwr.io.community.initiative.ResourceRepository.class),
                 mock(pl.edu.pwr.io.community.initiative.PledgeRepository.class),
-                params, events);
+                params, events, userDirectory);
         when(params.get()).thenReturn(CommunityParams.defaults());
     }
 
@@ -73,6 +76,22 @@ class InitiativeServiceValidationTest {
 
     private LocalDateTime in24hPlus() {
         return LocalDateTime.now().plusHours(48);
+    }
+
+    @Test
+    @DisplayName("Polityka IDENTITY_VERIFIED (Faza 2): organizator bez weryfikacji tożsamości → 403")
+    void createFailsWithoutIdentityVerification() {
+        Consultation consultation = approvedConsultation();
+        when(consultations.findByComplaintId(10L)).thenReturn(Optional.of(consultation));
+        when(params.get()).thenReturn(CommunityParams.fromMap(
+                java.util.Map.of("requireIdentityVerifiedInitiatives", "true")));
+        when(userDirectory.isIdentityVerified(1L)).thenReturn(false);
+
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                service.create(10L, 1L, "Inicjatywa", "Opis",
+                        LocalDateTime.now().plusDays(2), 120, 51.1, 17.0, "Punkt", 4, null));
+        assertEquals(org.springframework.http.HttpStatus.FORBIDDEN, ex.getStatus());
+        verify(initiatives, never()).save(any());
     }
 
     @Test

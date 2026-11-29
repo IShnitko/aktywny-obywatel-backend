@@ -23,6 +23,9 @@ class ComplaintStatusUpdaterTest {
     @Mock
     private ComplaintHistoryRepository historyRepository;
 
+    @Mock
+    private pl.edu.pwr.io.common.AuditService auditService;
+
     @InjectMocks
     private ComplaintStatusUpdater complaintStatusUpdater;
 
