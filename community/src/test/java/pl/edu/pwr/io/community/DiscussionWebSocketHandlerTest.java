@@ -75,12 +75,13 @@ class DiscussionWebSocketHandlerTest {
     @Test
     void registersDiscussionEndpoint() {
         DiscussionWebSocketHandler handler = new DiscussionWebSocketHandler();
-        DiscussionWebSocketConfig config = new DiscussionWebSocketConfig(handler);
-        WebSocketHandlerRegistry registry = mock(WebSocketHandlerRegistry.class);
+        DiscussionWebSocketConfig config = new DiscussionWebSocketConfig(handler, new String[]{"http://localhost:5173"});
+        WebSocketHandlerRegistry registry = mock(WebSocketHandlerRegistry.class, RETURNS_DEEP_STUBS);
 
         config.registerWebSocketHandlers(registry);
 
         verify(registry).addHandler(handler, "/ws/discussions/**");
+        verify(registry.addHandler(handler, "/ws/discussions/**")).setAllowedOrigins("http://localhost:5173");
     }
 
     private WebSocketSession session(String path, boolean open) {

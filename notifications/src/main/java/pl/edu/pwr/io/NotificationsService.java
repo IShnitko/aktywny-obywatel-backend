@@ -3,6 +3,8 @@ package pl.edu.pwr.io;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.modulith.events.ApplicationModuleListener;
+import org.springframework.beans.factory.annotation.Value;
+import pl.edu.pwr.io.events.PasswordResetRequestedEvent;
 import org.springframework.stereotype.Service;
 import pl.edu.pwr.io.events.ComplaintRouteCancelledEvent;
 import pl.edu.pwr.io.events.ComplaintRoutedEvent;
@@ -14,6 +16,18 @@ import pl.edu.pwr.io.events.ComplaintStatusChangedEvent;
 public class NotificationsService {
 
     private final EmailSender emailSender;
+
+    @Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
+
+    @ApplicationModuleListener
+    public void onPasswordResetRequested(PasswordResetRequestedEvent event) {
+        String link = frontendUrl + "/reset-hasla?token=" + event.token();
+        String body = "Otrzymaliśmy prośbę o zresetowanie hasła do konta w serwisie Aktywny Obywatel. "
+                + "Aby ustawić nowe hasło, kliknij w link (ważny 60 minut): " + link
+                + " Jeśli to nie Ty wysłałeś(-aś) prośbę, zignoruj tę wiadomość.";
+        emailSender.send(event.email(), "Reset hasła - Aktywny Obywatel", body);
+    }
 
     @ApplicationModuleListener
     public void onComplaintRouted(ComplaintRoutedEvent event) {

@@ -22,6 +22,7 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long>, Jpa
 
     List<Complaint> findByAddressLatitudeBetweenAndAddressLongitudeBetween(Double minLat, Double maxLat, Double minLng, Double maxLng);
     Page<Complaint> findByUserId(Long userId, Pageable pageable);
+    long countByUserId(Long userId);
     long countByUserIdAndCreatedAtAfter(Long userId, LocalDateTime date);
 
     @Query("SELECT c.title FROM Complaint c GROUP BY c.title ORDER BY COUNT(c.id) DESC")

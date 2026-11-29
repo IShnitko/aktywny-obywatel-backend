@@ -20,6 +20,8 @@ import java.util.UUID;
 public class UserPrivacyService {
     private final UserRepository userRepository;
     private final VerificationTokenRepository verificationTokenRepository;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final NotificationPreferencesRepository notificationPreferencesRepository;
     private final AuditLogRepository auditLogRepository;
     private final PasswordEncoder passwordEncoder;
 
@@ -32,6 +34,8 @@ public class UserPrivacyService {
         }
 
         verificationTokenRepository.deleteByUser_Id(user.getId());
+        passwordResetTokenRepository.deleteByUser_Id(user.getId());
+        notificationPreferencesRepository.deleteById(user.getId());
         user.setEmail("anonymized-" + user.getId() + "@anonymized.invalid");
         user.setPhoneNumberHash("anonymized-" + UUID.randomUUID());
         user.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));

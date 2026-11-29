@@ -25,14 +25,17 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final UserRepository userRepository;
     private final VerificationTokenRepository verificationTokenRepository;
+    private final PhoneHasher phoneHasher;
 
     public AuthService(
             UserRepository userRepository,
             VerificationTokenRepository verificationTokenRepository,
-            PasswordEncoder PasswordEncoder
+            PasswordEncoder PasswordEncoder,
+            PhoneHasher phoneHasher
     ) {
         this.userRepository = userRepository;
         this.verificationTokenRepository = verificationTokenRepository;
+        this.phoneHasher = phoneHasher;
         passwordEncoder = PasswordEncoder;
     }
 
@@ -46,31 +49,12 @@ public class AuthService {
     }
 
     public static String validatePhoneNumber(String phoneNumber) {
-        String cleanPhoneNumber = phoneNumber.trim();
+        String cleanPhoneNumber = phoneNumber.replaceAll("[\\s\\-().]", "");
         if (!PHONE_PATTERN.matcher(cleanPhoneNumber).matches()) {
-            log.warn("Invalid phone number: {}", phoneNumber);
+            log.warn("Invalid phone number format");
             throw new BusinessException("Nieprawidłowy numer telefonu", HttpStatus.BAD_REQUEST);
         }
         return cleanPhoneNumber;
-    }
-
-    public static String hashNumber(String phoneNumber) {
-        try {
-            MessageDigest md5 = MessageDigest.getInstance("MD5");
-            byte[] encodedHash = md5.digest(phoneNumber.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hexString = new StringBuilder(2 * encodedHash.length);
-            for (byte b : encodedHash) {
-                String hex = Integer.toHexString(0xff & b);
-                if (hex.length() == 1) {
-                    hexString.append('0');
-                }
-                hexString.append(hex);
-            }
-            return hexString.toString();
-        } catch (NoSuchAlgorithmException e) {
-            log.error("Error hashing phone number", e);
-            throw new RuntimeException("Error hashing number", e);
-        }
     }
 
     public RegisterUserResponseDto register(RegisterUserRequestDto request) {
@@ -102,9 +86,9 @@ public class AuthService {
         }
 
         String phoneNumber = validatePhoneNumber(request.phoneNumber());
-        String phoneHash = hashNumber(phoneNumber);
+        String phoneHash = phoneHasher.hash(phoneNumber);
         if (userRepository.existsByPhoneNumberHash(phoneHash)) {
-            log.error("Phone number already exists: {}", phoneNumber);
+            log.error("Phone number already exists");
             throw new BusinessException("Ten numer telefonu jest już zajęty", HttpStatus.CONFLICT);
         }
 

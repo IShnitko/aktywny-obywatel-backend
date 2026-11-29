@@ -18,10 +18,14 @@ public class JwtService {
     private final long apiTtlSeconds;
 
     public JwtService(
-            @Value("${jwt.secret}") String secret,
+            @Value("${jwt.secret:}") String secret,
             @Value("${jwt.default-ttl-seconds:3600}") long defaultTtlSeconds,
             @Value("${jwt.api-ttl-seconds:2592000}") long apiTtlSeconds
             ) {
+        if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException(
+                    "jwt.secret (env JWT_SECRET) must be set to at least 32 characters");
+        }
         signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.defaultTtlSeconds = defaultTtlSeconds;
         this.apiTtlSeconds = apiTtlSeconds;

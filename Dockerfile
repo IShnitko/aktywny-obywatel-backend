@@ -5,6 +5,7 @@ COPY common/pom.xml common/
 COPY events/pom.xml events/
 COPY complaints/pom.xml complaints/
 COPY users/pom.xml users/
+COPY community/pom.xml community/
 COPY routing/pom.xml routing/
 COPY notifications/pom.xml notifications/
 COPY analytics/pom.xml analytics/

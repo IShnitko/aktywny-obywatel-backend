@@ -146,6 +146,11 @@ public class ComplaintsService {
         historyRepository.clearChangerId(userId);
     }
 
+    @Transactional(readOnly = true)
+    public long countByUser(Long userId) {
+        return repository.countByUserId(userId);
+    }
+
     public ComplaintResponseDto updateComplaint(Long id, ComplaintUpdateDto request, String source, Long changerId) {
         Complaint c = repository.findById(id)
                 .orElseThrow(() -> new BusinessException("Complaint not found", HttpStatus.NOT_FOUND));

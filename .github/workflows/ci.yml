@@ -29,4 +29,8 @@ jobs:
         run: mvn clean verify
 
       - name: Build Docker Image
+        env:
+          JWT_SECRET: ci-only-jwt-secret-not-used-at-runtime-0123456789
+          PHONE_HASH_KEY: ci-only-phone-hash-key-not-used-at-runtime-0123
+          SENDGRID_API_KEY: ci-only
         run: docker compose build app

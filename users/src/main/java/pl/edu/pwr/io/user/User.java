@@ -32,6 +32,9 @@ public class User {
 
     private Instant anonymizedAt;
 
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt = Instant.now();
+
     @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "profile_id", referencedColumnName = "id")
     private UserProfile userProfile;

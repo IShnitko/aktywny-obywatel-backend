@@ -30,6 +30,7 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final AccountService accountService;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
 
@@ -112,4 +113,36 @@ public class AuthController {
 
         return ResponseEntity.ok(Map.of("message", "Konto zweryfikowane"));
     }
+
+    @PostMapping("/request-password-reset")
+    @Operation(
+            summary = "Żądanie resetu hasła",
+            description = "Wysyła na adres email link z jednorazowym tokenem (ważnym 60 minut). "
+                    + "Odpowiedź jest zawsze taka sama, niezależnie od istnienia konta.",
+            responses = @ApiResponse(responseCode = "200", description = "Żądanie przyjęte")
+    )
+    public ResponseEntity<?> requestPasswordReset(@RequestBody PasswordResetRequestDto request) {
+        accountService.requestPasswordReset(request.email());
+        return ResponseEntity.ok(Map.of("message", "Jeśli konto istnieje, wysłano link do resetu hasła"));
+    }
+
+    @PostMapping("/confirm-password-reset")
+    @Operation(
+            summary = "Potwierdzenie resetu hasła",
+            description = "Ustawia nowe hasło na podstawie tokena z wiadomości email",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Hasło zmienione"),
+                    @ApiResponse(responseCode = "400", description = "Nieprawidłowy token lub zbyt słabe hasło")
+            }
+    )
+    public ResponseEntity<?> confirmPasswordReset(
+            @Parameter(description = "Token z wiadomości email") @RequestParam("token") String token,
+            @RequestBody PasswordResetConfirmDto request) {
+        accountService.confirmPasswordReset(token, request.newPassword());
+        return ResponseEntity.ok(Map.of("message", "Hasło zostało zmienione"));
+    }
+
+    public record PasswordResetRequestDto(String email) {}
+
+    public record PasswordResetConfirmDto(String newPassword) {}
 }

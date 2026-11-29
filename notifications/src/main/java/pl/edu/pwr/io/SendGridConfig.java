@@ -2,7 +2,7 @@ package pl.edu.pwr.io;
 
 import com.sendgrid.SendGrid;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -13,7 +13,7 @@ public class SendGridConfig {
     private String apiKey;
 
     @Bean
-    @ConditionalOnProperty(name = "sendgrid.api-key")
+    @ConditionalOnExpression("!'${sendgrid.api-key:}'.isBlank()")
     public SendGrid sendGrid() {
         return new SendGrid(apiKey);
     }
