@@ -10,9 +10,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import pl.edu.pwr.io.AuthService;
+import pl.edu.pwr.io.AccountPrivacyService;
 import pl.edu.pwr.io.UserProfileDto;
 
 @Slf4j
@@ -24,6 +26,7 @@ import pl.edu.pwr.io.UserProfileDto;
 public class UserController {
 
     private final AuthService authService;
+    private final AccountPrivacyService accountPrivacyService;
 
     @GetMapping("/profile")
     @Operation(
@@ -42,5 +45,13 @@ public class UserController {
         
         UserProfileDto profile = authService.getUserProfile(email);
         return ResponseEntity.ok(profile);
+    }
+
+    @DeleteMapping("/me")
+    @Operation(summary = "Anonimizacja danych konta zgodnie z RODO")
+    public ResponseEntity<Void> anonymizeAccount() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        accountPrivacyService.anonymizeByEmail(authentication.getName());
+        return ResponseEntity.noContent().build();
     }
 }

@@ -24,6 +24,7 @@ public class RoutingService {
     private final RoutingRuleRepository ruleRepository;
     private final DepartmentRepository departmentRepository;
     private final DepartmentPushClient pushClient;
+    private final DepartmentIntegrationDispatcher integrationDispatcher;
     private final ApplicationEventPublisher events;
 
     /**
@@ -38,16 +39,17 @@ public class RoutingService {
         String deptName  = "Urząd Gminy";   // fallback
         String deptEmail = null;
         String deptApiUrl = null;
+        Department department = null;
 
         // 1. Reguła routingu dla kategorii -> nazwa wydziału
         var rule = ruleRepository.findByCategory(event.category()).orElse(null);
         if (rule != null && rule.getDepartmentName() != null && !rule.getDepartmentName().isBlank()) {
             deptName = rule.getDepartmentName();
             // 2. Dane wydziału (email, apiUrl) z konfiguracji wydziałów
-            var dept = departmentRepository.findByName(deptName).orElse(null);
-            if (dept != null) {
-                deptEmail = dept.getEmail();
-                deptApiUrl = dept.getApiUrl();
+            department = departmentRepository.findByName(deptName).orElse(null);
+            if (department != null) {
+                deptEmail = department.getEmail();
+                deptApiUrl = department.getApiUrl();
             }
         } else {
             log.warn("Brak reguły routingu dla kategorii '{}' - kieruję do domyślnego urzędu", event.category());
@@ -65,14 +67,15 @@ public class RoutingService {
         repository.save(decision);
 
         // PUSH: jeśli wydział ma skonfigurowany apiUrl, wysyłamy zgłoszenie do jego systemu
-        if (deptApiUrl != null && !deptApiUrl.isBlank()) {
+        boolean pushSucceeded = false;
+        if (department != null && deptApiUrl != null && !deptApiUrl.isBlank()) {
             java.util.Map<String, Object> payload = new java.util.HashMap<>();
             payload.put("complaintId", event.complaintId());
             payload.put("category", event.category());
             payload.put("address", event.address());
             payload.put("department", deptName);
             payload.put("urgent", event.urgent());
-            pushClient.push(deptApiUrl, payload);
+            pushSucceeded = integrationDispatcher.push(department, payload);
         }
 
         // Kolejność pól rekordu: (complaintId, departmentName, departmentEmail, departmentCode)
@@ -80,7 +83,8 @@ public class RoutingService {
                 event.complaintId(),
                 deptName,
                 deptEmail,
-                deptCode
+                deptCode,
+                pushSucceeded
         );
         events.publishEvent(routed);
         log.info("Published: {}", routed);
@@ -117,10 +121,10 @@ public class RoutingService {
 
         String deptEmail = null;
         String deptApiUrl = null;
-        var dept = departmentRepository.findByName(event.departmentName()).orElse(null);
-        if (dept != null) {
-            deptEmail = dept.getEmail();
-            deptApiUrl = dept.getApiUrl();
+        Department department = departmentRepository.findByName(event.departmentName()).orElse(null);
+        if (department != null) {
+            deptEmail = department.getEmail();
+            deptApiUrl = department.getApiUrl();
         }
 
         RouteDecision decision = repository.findByComplaintId(event.complaintId()).orElse(new RouteDecision());
@@ -131,21 +135,23 @@ public class RoutingService {
         decision.setDecidedAt(LocalDateTime.now());
         repository.save(decision);
 
-        if (deptApiUrl != null && !deptApiUrl.isBlank()) {
+        boolean pushSucceeded = false;
+        if (department != null && deptApiUrl != null && !deptApiUrl.isBlank()) {
             java.util.Map<String, Object> payload = new java.util.HashMap<>();
             payload.put("complaintId", event.complaintId());
             payload.put("category", event.category());
             payload.put("address", event.addressDisplayName());
             payload.put("department", event.departmentName());
             payload.put("urgent", event.urgent());
-            pushClient.push(deptApiUrl, payload);
+            pushSucceeded = integrationDispatcher.push(department, payload);
         }
 
         ComplaintRoutedEvent routed = new ComplaintRoutedEvent(
                 event.complaintId(),
                 event.departmentName(),
                 deptEmail,
-                event.departmentName()
+                event.departmentName(),
+                pushSucceeded
         );
         events.publishEvent(routed);
         log.info("Published manual routing event: {}", routed);

@@ -41,6 +41,7 @@ public class SecurityConfig {
             "/weryfikacja",
             "/api/auth/**",
             "/api/complaints/**",
+            "/ws/discussions/**",
             "/error",
             "/v3/api-docs/**",
             "/swagger-ui/**",

@@ -20,6 +20,12 @@ public class NotificationsService {
         log.info("Notifications: zgłoszenie #{} skierowane do {} ({})",
                 event.complaintId(), event.departmentName(), event.departmentEmail());
 
+        if (event.pushSucceeded()) {
+            log.info("Skipping email fallback after successful integration delivery for complaint #{}",
+                    event.complaintId());
+            return;
+        }
+
         String subject = "Nowe zgłoszenie #" + event.complaintId();
         String body = String.format(
                 "Do działu '%s' wpłynęło nowe zgłoszenie #%d. Prosimy o jego obsługę.",

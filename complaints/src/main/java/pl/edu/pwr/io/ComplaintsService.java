@@ -141,6 +141,11 @@ public class ComplaintsService {
         log.info("Deleted complaint {}", id);
     }
 
+    public void anonymizeUserData(Long userId) {
+        repository.clearUserId(userId);
+        historyRepository.clearChangerId(userId);
+    }
+
     public ComplaintResponseDto updateComplaint(Long id, ComplaintUpdateDto request, String source, Long changerId) {
         Complaint c = repository.findById(id)
                 .orElseThrow(() -> new BusinessException("Complaint not found", HttpStatus.NOT_FOUND));

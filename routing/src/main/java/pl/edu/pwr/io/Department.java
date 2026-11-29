@@ -25,4 +25,22 @@ public class Department {
     /** Hash (BCrypt) klucza API urzędu do zmiany statusu. Sam klucz nie jest przechowywany. */
     @Column(name = "api_key_hash")
     private String apiKeyHash;
+
+    @Column(name = "integration_type", nullable = false)
+    private String integrationType = "REST_PUSH";
+
+    @Column(name = "oauth_token_url")
+    private String oauthTokenUrl;
+
+    @Column(name = "oauth_client_id")
+    private String oauthClientId;
+
+    @Column(name = "oauth_secret_reference")
+    private String oauthSecretReference;
+
+    @Column(name = "oauth_scope")
+    private String oauthScope;
+
+    @Column(name = "open311_service_code")
+    private String open311ServiceCode;
 }

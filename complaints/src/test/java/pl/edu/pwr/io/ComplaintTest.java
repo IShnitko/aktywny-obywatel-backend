@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 @Transactional
 @DisplayName("Complaint Entity Tests")
-class ComplaintTest {
+class ComplaintTest extends PostgresMinioTestcontainers {
 
     @Autowired
     private ComplaintRepository repository;

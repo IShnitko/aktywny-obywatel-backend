@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 @Transactional
 @DisplayName("FileAttachment Entity Tests")
-class FileAttachmentTest {
+class FileAttachmentTest extends PostgresMinioTestcontainers {
 
     @Autowired
     private FileAttachmentRepository repository;
@@ -120,4 +120,3 @@ class FileAttachmentTest {
         assertFalse(repository.findById(attachmentId).isPresent());
     }
 }
-

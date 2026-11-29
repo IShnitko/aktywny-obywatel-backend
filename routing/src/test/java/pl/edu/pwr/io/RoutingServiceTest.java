@@ -29,6 +29,9 @@ class RoutingServiceTest {
     private DepartmentPushClient pushClient;
 
     @Mock
+    private DepartmentIntegrationDispatcher integrationDispatcher;
+
+    @Mock
     private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
@@ -130,4 +133,3 @@ class RoutingServiceTest {
         verify(eventPublisher, times(1)).publishEvent((Object) any());
     }
 }
-

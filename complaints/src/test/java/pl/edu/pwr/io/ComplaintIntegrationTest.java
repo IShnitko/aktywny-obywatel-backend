@@ -6,7 +6,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.mock.web.MockMultipartFile;
+import io.minio.BucketExistsArgs;
+import io.minio.MakeBucketArgs;
+import io.minio.MinioClient;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -15,13 +23,26 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 @Transactional
 @DisplayName("Integration Tests - Complaint Workflow")
-class ComplaintIntegrationTest {
+class ComplaintIntegrationTest extends PostgresMinioTestcontainers {
 
     @Autowired
     private ComplaintRepository complaintRepository;
 
     @Autowired
     private FileAttachmentRepository fileRepository;
+
+    @Autowired
+    private FileUploadService fileUploadService;
+
+    @Autowired
+    private MinioClient minioClient;
+
+    @org.junit.jupiter.api.BeforeEach
+    void ensureMinioBucket() throws Exception {
+        if (!minioClient.bucketExists(BucketExistsArgs.builder().bucket("complaints-attachments").build())) {
+            minioClient.makeBucket(MakeBucketArgs.builder().bucket("complaints-attachments").build());
+        }
+    }
 
     private AddressData createAddress(String displayName) {
         return new AddressData(
@@ -136,6 +157,52 @@ class ComplaintIntegrationTest {
 
         // Assert
         assertTrue(complaints.size() >= 3);
+    }
+
+    @Test
+    @DisplayName("Should remove EXIF metadata from uploaded photos")
+    void uploadPhotoRemovesExifMetadata() throws Exception {
+        Complaint complaint = createComplaint("Photo test", "Main St", "road");
+        MockMultipartFile photo = new MockMultipartFile(
+                "file", "photo.jpg", "image/jpeg", jpegWithExifSegment());
+
+        FileAttachmentDto attachment = fileUploadService.uploadAttachment(complaint.getId(), photo);
+        byte[] storedPhoto;
+        try (var input = fileUploadService.downloadAttachment(attachment.id())) {
+            storedPhoto = input.readAllBytes();
+        }
+
+        assertNotNull(ImageIO.read(new ByteArrayInputStream(storedPhoto)));
+        assertFalse(contains(storedPhoto, new byte[]{'E', 'x', 'i', 'f', 0, 0}));
+    }
+
+    private byte[] jpegWithExifSegment() throws Exception {
+        BufferedImage image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+        ImageIO.write(image, "jpeg", jpeg);
+        byte[] original = jpeg.toByteArray();
+        byte[] segment = new byte[]{(byte) 0xff, (byte) 0xe1, 0, 10, 'E', 'x', 'i', 'f', 0, 0, 1, 2};
+        ByteArrayOutputStream withExif = new ByteArrayOutputStream();
+        withExif.write(original, 0, 2);
+        withExif.write(segment);
+        withExif.write(original, 2, original.length - 2);
+        return withExif.toByteArray();
+    }
+
+    private boolean contains(byte[] value, byte[] needle) {
+        for (int i = 0; i <= value.length - needle.length; i++) {
+            boolean match = true;
+            for (int j = 0; j < needle.length; j++) {
+                if (value[i + j] != needle[j]) {
+                    match = false;
+                    break;
+                }
+            }
+            if (match) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Helper methods

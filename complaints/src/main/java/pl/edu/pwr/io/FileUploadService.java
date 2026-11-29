@@ -12,6 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import pl.edu.pwr.io.common.BusinessException;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.UUID;
@@ -48,6 +53,13 @@ public class FileUploadService {
             throw new BusinessException("File size exceeds 10 MB limit", org.springframework.http.HttpStatus.BAD_REQUEST);
         }
 
+        byte[] content;
+        try {
+            content = sanitizeImageMetadata(file);
+        } catch (IOException e) {
+            throw new BusinessException("Unable to process uploaded image", org.springframework.http.HttpStatus.BAD_REQUEST);
+        }
+
         try {
             // Generate unique filename
             String uniqueFileName = UUID.randomUUID() + "_" + file.getOriginalFilename();
@@ -58,7 +70,7 @@ public class FileUploadService {
                     PutObjectArgs.builder()
                             .bucket(bucket)
                             .object(minioPath)
-                            .stream(file.getInputStream(), file.getSize(), -1)
+                            .stream(new ByteArrayInputStream(content), content.length, -1)
                             .contentType(file.getContentType())
                             .build()
             );
@@ -71,7 +83,7 @@ public class FileUploadService {
                     file.getOriginalFilename(),
                     minioPath,
                     file.getContentType(),
-                    file.getSize()
+                    (long) content.length
             );
 
             FileAttachment saved = fileRepository.save(attachment);
@@ -83,6 +95,30 @@ public class FileUploadService {
             log.error("File upload failed for complaint #{}: {}", complaintId, e.getMessage());
             throw new RuntimeException("File upload failed: " + e.getMessage(), e);
         }
+    }
+
+    private byte[] sanitizeImageMetadata(MultipartFile file) throws IOException {
+        String contentType = file.getContentType();
+        if (contentType == null || !contentType.toLowerCase().startsWith("image/")) {
+            return file.getBytes();
+        }
+
+        String format = switch (contentType.toLowerCase()) {
+            case "image/jpeg", "image/jpg" -> "jpeg";
+            case "image/png" -> "png";
+            default -> throw new BusinessException(
+                    "Unsupported image format", org.springframework.http.HttpStatus.BAD_REQUEST);
+        };
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(file.getBytes()));
+        if (image == null) {
+            throw new BusinessException("Invalid image file", org.springframework.http.HttpStatus.BAD_REQUEST);
+        }
+
+        ByteArrayOutputStream sanitized = new ByteArrayOutputStream();
+        if (!ImageIO.write(image, format, sanitized)) {
+            throw new BusinessException("Unsupported image format", org.springframework.http.HttpStatus.BAD_REQUEST);
+        }
+        return sanitized.toByteArray();
     }
 
     /**
@@ -157,4 +193,3 @@ public class FileUploadService {
         );
     }
 }
-

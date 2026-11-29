@@ -24,6 +24,7 @@
         <module>routing</module>
         <module>notifications</module>
         <module>analytics</module>
+        <module>community</module>
         <module>web</module>
     </modules>
 
@@ -31,10 +32,19 @@
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <testcontainers.version>1.20.4</testcontainers.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+
+            <dependency>
+                <groupId>org.testcontainers</groupId>
+                <artifactId>testcontainers-bom</artifactId>
+                <version>${testcontainers.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
 
             <dependency>
                 <groupId>org.springframework.modulith</groupId>
@@ -77,6 +87,11 @@
             <dependency>
                 <groupId>pl.edu.pwr.io</groupId>
                 <artifactId>analytics</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>pl.edu.pwr.io</groupId>
+                <artifactId>community</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

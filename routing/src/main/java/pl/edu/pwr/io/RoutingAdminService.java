@@ -42,6 +42,7 @@ public class RoutingAdminService {
         d.setName(dto.name());
         d.setEmail(dto.email());
         d.setApiUrl(dto.apiUrl());
+        applyIntegrationSettings(d, dto);
         return DepartmentDto.from(departmentRepository.save(d));
     }
 
@@ -51,7 +52,17 @@ public class RoutingAdminService {
         if (dto.name() != null && !dto.name().isBlank()) d.setName(dto.name());
         if (dto.email() != null) d.setEmail(dto.email());
         if (dto.apiUrl() != null) d.setApiUrl(dto.apiUrl());
+        applyIntegrationSettings(d, dto);
         return DepartmentDto.from(departmentRepository.save(d));
+    }
+
+    private void applyIntegrationSettings(Department department, DepartmentDto dto) {
+        if (dto.integrationType() != null) department.setIntegrationType(dto.integrationType());
+        if (dto.oauthTokenUrl() != null) department.setOauthTokenUrl(dto.oauthTokenUrl());
+        if (dto.oauthClientId() != null) department.setOauthClientId(dto.oauthClientId());
+        if (dto.oauthSecretReference() != null) department.setOauthSecretReference(dto.oauthSecretReference());
+        if (dto.oauthScope() != null) department.setOauthScope(dto.oauthScope());
+        if (dto.open311ServiceCode() != null) department.setOpen311ServiceCode(dto.open311ServiceCode());
     }
 
     public void deleteDepartment(Long id) {
