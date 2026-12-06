@@ -1,6 +1,6 @@
 # Aktywny Obywatel Backend
 
-Java 21, Spring Boot 3.4, Spring Modulith (moduły: common, events, users, complaints, routing, notifications, analytics, community, web), PostgreSQL + Flyway (V1–V21), MinIO.
+Java 21, Spring Boot 3.4, Spring Modulith (moduły: common, events, users, complaints, routing, notifications, analytics, community, web), PostgreSQL + Flyway (V1–V28), MinIO (S3) or local-disk attachment storage.
 
 ## Run
 

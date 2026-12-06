@@ -63,7 +63,7 @@ cd aktywny-obywatel-backend
 docker compose up -d --build
 ```
 
-Startuje PostgreSQL (5432), MinIO (9000, konsola 9001) i backend (HTTP 8080, HTTPS 8443). Migracje Flyway (V1–V21) wykonują się automatycznie. Compose odmówi startu, jeśli brakuje `JWT_SECRET` lub `PHONE_HASH_KEY`. Compose montuje też `config/firebase-credentials.json` (plik musi istnieć; Firebase nie jest aktywnie używany).
+Startuje PostgreSQL (5432), MinIO (9000, konsola 9001) i backend (HTTP 8080, HTTPS 8443). Migracje Flyway (V1–V28) wykonują się automatycznie. Compose odmówi startu, jeśli brakuje `JWT_SECRET` lub `PHONE_HASH_KEY`.
 
 Frontend uruchamiamy osobno (pkt 5).
 
