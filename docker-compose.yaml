@@ -45,6 +45,9 @@ services:
       # JWT: w demo użyty jest sekret deweloperski; w produkcji ustawić JWT_SECRET!
       JWT_SECRET: dev-demo-secret-change-me-0123456789abcdef
 
+      # Dane demo: zweryfikowany użytkownik testowy + przykładowe zgłoszenia (tylko demo!)
+      APP_SEED_DEMO_DATA: "true"
+
       # SSRF guard: demo potrzebuje localhost (symulator instytucji); prod: false
       SECURITY_SSRF_ALLOW_PRIVATE_HOSTS: "true"
       SECURITY_SSRF_HTTPS_ONLY: "false"
