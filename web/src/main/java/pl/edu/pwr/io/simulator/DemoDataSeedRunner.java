@@ -35,7 +35,11 @@ public class DemoDataSeedRunner implements ApplicationRunner {
     static final String TEST_EMAIL = "test.user@aktywnyobywatel.pl";
     static final String DEMO_PASSWORD = "TestoweHaslo1!";
 
-    private record DemoUser(String email, String phone, String first, String last) {}
+    private record DemoUser(String email, String phone, String first, String last, String role) {
+        DemoUser(String email, String phone, String first, String last) {
+            this(email, phone, first, last, "USER");
+        }
+    }
 
     private record DemoComplaint(String title, String category, ComplaintStatus status, String description,
                                  String street, String house, String postalCode,
@@ -45,7 +49,9 @@ public class DemoDataSeedRunner implements ApplicationRunner {
             new DemoUser(TEST_EMAIL, "+48500100200", "Jan", "Testowy"),
             new DemoUser("anna.demo@aktywnyobywatel.pl", "+48500100201", "Anna", "Kowalska"),
             new DemoUser("piotr.demo@aktywnyobywatel.pl", "+48500100202", "Piotr", "Nowak"),
-            new DemoUser("maria.demo@aktywnyobywatel.pl", "+48500100203", "Maria", "Wiśniewska"));
+            new DemoUser("maria.demo@aktywnyobywatel.pl", "+48500100203", "Maria", "Wiśniewska"),
+            new DemoUser("admin.demo@aktywnyobywatel.pl", "+48500100210", "Adam", "Administrator", "ADMIN"),
+            new DemoUser("moder.demo@aktywnyobywatel.pl", "+48500100211", "Monika", "Moderator", "MODERATOR"));
 
     private static final List<DemoComplaint> COMPLAINTS = List.of(
             new DemoComplaint("Dziura w jezdni na ul. Legnickiej", "roads", ComplaintStatus.NEW,
@@ -92,11 +98,17 @@ public class DemoDataSeedRunner implements ApplicationRunner {
             var registered = authService.register(new RegisterUserRequestDto(
                     u.email(), u.phone(), DEMO_PASSWORD, u.first(), u.last()));
             authService.verify(registered.verificationToken());
-            log.info("Demo: utworzono zweryfikowane konto {}", u.email());
+            if (!"USER".equals(u.role())) {
+                var user = userRepository.findById(registered.userId()).orElseThrow();
+                user.setAdmin("ADMIN".equals(u.role()));
+                user.setModerator("MODERATOR".equals(u.role()));
+                userRepository.save(user);
+            }
+            log.info("Demo: utworzono zweryfikowane konto {} ({})", u.email(), u.role());
         }
 
         for (int i = 0; i < COMPLAINTS.size(); i++) {
-            DemoUser author = USERS.get(i % USERS.size());
+            DemoUser author = USERS.get(i % 4);
             Long userId = userRepository.findByEmail(author.email()).orElseThrow().getId();
             DemoComplaint c = COMPLAINTS.get(i);
             long osmId = 9_000_000L + i;
